@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Scorecard - Mock-Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: dark light;
+    --page:#191919; --panel:#252027; --tile:#332D36; --track:#252027; --text:#F6F1E7; --muted:#B3ABBA; --accent:#B37FD2;
+    --on:#18A06E; --below:#E7B96A; --none:#B3ABBA; --flag:#D69729;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --page:#FFFFFF; --panel:#F6F1E7; --tile:#FFFFFF; --track:#ECE4D5; --text:#252027; --muted:#6D6374; --accent:#431A5B;
+           --on:#0F7B53; --below:#D69729; --none:#6D6374; }
+  }
+  html,body{margin:0;background:var(--page);}
+  body{font-family:Nunito,system-ui,sans-serif;color:var(--text);padding:8px 10px;}
+  .card{background:var(--panel);border-radius:15px;padding:12px 14px 14px;max-width:1480px;box-sizing:border-box;}
+  .head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px;}
+  .head h2{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:20px;line-height:26px;margin:0;color:var(--accent);}
+  .head .sample{font-size:12px;color:var(--muted);}
+  .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}
+  .tile{display:block;background:var(--tile);border-radius:12px;padding:10px 12px 12px;text-decoration:none;color:inherit;
+        border-top:4px solid var(--state);min-height:44px;position:relative;}
+  .tile.on{--state:var(--on);} .tile.below{--state:var(--below);} .tile.none{--state:var(--none);}
+  .top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;}
+  .tile svg.pic{width:44px;height:44px;flex:0 0 44px;}
+  .name{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:15px;line-height:18px;margin-top:6px;min-height:36px;}
+  .fig{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:28px;line-height:32px;margin-top:4px;}
+  .tile.none .fig{font-size:18px;color:var(--muted);}
+  .plan{font-size:12.5px;color:var(--muted);font-weight:600;}
+  .state{display:inline-block;font-size:12px;font-weight:700;line-height:18px;padding:1px 9px;border-radius:10px;white-space:nowrap;}
+  .tile.on .state{background:#0F7B53;color:#F6F1E7;} .tile.below .state{background:#E7B96A;color:#252027;}
+  .tile.none .state{background:transparent;color:var(--muted);border:1px solid var(--muted);}
+  .gauge{display:block;width:100%;margin-top:8px;height:26px;}
+  @media (max-width:900px){ .grid{grid-template-columns:repeat(3,minmax(0,1fr));} }
+  @media (max-width:620px){ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;} .tile:last-child{grid-column:1 / -1;} .fig{font-size:24px;line-height:28px;} .tile svg.pic{width:34px;height:34px;flex-basis:34px;} .name{min-height:0;font-size:14px;} .tile{padding:8px 10px 10px;} }
+</style>
+</head>
+<body>
+<section class="card" aria-label="The Scorecard">
+  <div class="head"><h2>The Scorecard</h2><span class="sample">Sample figures for the mock-up, not live. December 2026</span></div>
+  <div class="grid" id="grid"></div>
+</section>
+<script>
+// Sample data only. The live Custom Block reads Actual and Planned rows in Metrics for the current month.
+const PICS={
+ visits:`<svg class="pic" viewBox="0 0 44 44" aria-hidden="true"><path d="M8 40V18a14 14 0 0 1 28 0v22z" fill="#431A5B" stroke="#B37FD2" stroke-width="1.5"/>
+   <path d="M14 40V20a8 8 0 0 1 16 0v20z" fill="#290F38"/><path d="M16 40c2-5 4-9 6-12" stroke="#E7B96A" stroke-width="1.6" stroke-dasharray="2 2.5" fill="none"/>
+   <circle cx="22" cy="10" r="2" fill="#E7B96A"/><path d="M2 41h40" stroke="#B3ABBA" stroke-width="1.5"/></svg>`,
+ buy:`<svg class="pic" viewBox="0 0 44 44" aria-hidden="true"><path d="M5 14l4-8h26l4 8z" fill="#0F7B53"/><path d="M5 14h34v3a4 4 0 0 1-8.5 0 4 4 0 0 1-8.5 0 4 4 0 0 1-8.5 0 4 4 0 0 1-8.5 0z" fill="#F6F1E7"/>
+   <path d="M9 21v19M35 21v19" stroke="#B3ABBA" stroke-width="2"/><rect x="12" y="30" width="20" height="10" rx="2" fill="#431A5B" stroke="#B37FD2" stroke-width="1.2"/>
+   <path d="M18 30v-4a4 4 0 0 1 8 0v4" stroke="#E7B96A" stroke-width="1.8" fill="none"/></svg>`,
+ advert:`<svg class="pic" viewBox="0 0 44 44" aria-hidden="true"><circle cx="24" cy="22" r="16" fill="#F6F1E7"/><circle cx="24" cy="22" r="11" fill="#431A5B"/><circle cx="24" cy="22" r="6" fill="#F6F1E7"/><circle cx="24" cy="22" r="2.4" fill="#D9363E"/>
+   <path d="M4 38l19-15" stroke="#B3ABBA" stroke-width="2" stroke-linecap="round"/><path d="M3 34l2 5 5 1-3 2-4-1-2-4z" fill="#E7B96A"/></svg>`,
+ followers:`<svg class="pic" viewBox="0 0 44 44" aria-hidden="true"><path d="M10 42V4" stroke="#B3ABBA" stroke-width="2"/><path d="M11 5h24l-5 6 5 6H11z" fill="#0F7B53"/>
+   <g fill="#B37FD2"><circle cx="20" cy="27" r="3.5"/><path d="M14 40a6 6 0 0 1 12 0z"/><circle cx="32" cy="27" r="3.5"/><path d="M26 40a6 6 0 0 1 12 0z"/></g>
+   <circle cx="26" cy="23" r="3.5" fill="#E7B96A"/><path d="M20 36a6 6 0 0 1 12 0z" fill="#E7B96A"/></svg>`,
+ freelance:`<svg class="pic" viewBox="0 0 44 44" aria-hidden="true"><rect x="5" y="9" width="26" height="30" rx="3" fill="#F6F1E7"/><rect x="5" y="9" width="26" height="8" rx="3" fill="#431A5B"/>
+   <g fill="#B3ABBA"><rect x="9" y="21" width="4" height="4" rx="1"/><rect x="16" y="21" width="4" height="4" rx="1"/><rect x="23" y="21" width="4" height="4" rx="1"/><rect x="9" y="29" width="4" height="4" rx="1"/><rect x="16" y="29" width="4" height="4" rx="1"/></g>
+   <path d="M40 4c-6 2-12 9-15 19l2 1c4-8 9-14 13-20z" fill="#E7B96A"/><path d="M25 23l-2 6 4-4" fill="#D69729"/></svg>`};
+const M=[
+ {name:"Unpaid Visits a Month", pic:"visits", actual:1240, plan:1000, fmt:v=>v.toLocaleString('en-GB'), higher:true},
+ {name:"Share of Visitors Who Buy", pic:"buy", actual:1.4, plan:2.0, fmt:v=>v.toFixed(1)+" %", higher:true},
+ {name:"Advert Return by Channel", pic:"advert", actual:2.6, plan:3.0, fmt:v=>v.toFixed(1)+" to 1", higher:true},
+ {name:"Gamefound Followers", pic:"followers", actual:312, plan:250, fmt:v=>v.toLocaleString('en-GB'), higher:true},
+ {name:"Freelance Days Billed", pic:"freelance", actual:null, plan:4, fmt:v=>String(v), higher:true}];
+function gauge(a,p){
+  if(a==null) return `<svg class="gauge" viewBox="0 0 200 26" preserveAspectRatio="none" aria-hidden="true">
+     <rect x="0" y="12" width="200" height="8" rx="4" fill="none" stroke="var(--muted)" stroke-dasharray="4 4"/></svg>`;
+  const max=Math.max(a,p)*1.18, ax=200*a/max, px=200*p/max;
+  return `<svg class="gauge" viewBox="0 0 200 26" preserveAspectRatio="none" aria-hidden="true">
+     <rect x="0" y="12" width="200" height="8" rx="4" fill="var(--track)"/>
+     <rect x="0" y="12" width="${ax}" height="8" rx="4" fill="var(--state)"/>
+     <path d="M${px} 24V1" stroke="#D69729" stroke-width="2"/><path d="M${px} 1h9l-3 3 3 3h-9z" fill="#D69729"/></svg>`;
+}
+document.getElementById('grid').innerHTML=M.map(m=>{
+  const state=m.actual==null?"none":(m.actual>=m.plan?"on":"below");
+  const word={on:"On Mark",below:"Below Mark",none:"No Figure Yet"}[state];
+  return `<a class="tile ${state}" href="#${m.pic}" aria-label="${m.name}, ${word}">
+    <div class="top">${PICS[m.pic]}<span class="state">${word}</span></div>
+    <div class="name">${m.name}</div>
+    <div class="fig">${m.actual==null?"No figure yet":m.fmt(m.actual)}</div>
+    <div class="plan">Planned ${m.fmt(m.plan)}</div>
+    ${gauge(m.actual,m.plan)}</a>`;}).join("");
+</script>
+</body>
+</html>

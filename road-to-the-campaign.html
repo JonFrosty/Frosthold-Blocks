@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Road to the Campaign - Mock-Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: dark light;
+    --page:#191919; --panel:#252027; --road:#332D36; --text:#F6F1E7; --muted:#B3ABBA; --accent:#B37FD2;
+    --purple:#431A5B; --purple-dark:#290F38; --gold:#E7B96A; --gold-deep:#D69729; --emerald:#0F7B53; --charcoal:#252027;
+    --hill1:#2C2135; --hill2:#29232C; --later-fill:#332D36; --later-text:#B3ABBA;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --page:#FFFFFF; --panel:#F6F1E7; --road:#ECE4D5; --text:#252027; --muted:#6D6374; --accent:#431A5B;
+           --hill1:#ECE4D5; --hill2:#F1EBDF; --later-fill:#F6F1E7; --later-text:#431A5B; }
+  }
+  html,body{margin:0;background:var(--page);}
+  body{font-family:Nunito,system-ui,sans-serif;color:var(--text);padding:8px 10px;}
+  .road-block{background:var(--panel);border-radius:15px;padding:12px 16px 10px;max-width:1480px;box-sizing:border-box;}
+  .head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
+  .head h2{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:20px;line-height:26px;margin:0;color:var(--accent);}
+  .head .sample{font-size:12px;color:var(--muted);}
+  /* wide layout */
+  .wide{position:relative;height:232px;margin-top:4px;}
+  .wide svg.scene{position:absolute;inset:0;width:100%;height:100%;}
+  .stop{position:absolute;transform:translateX(-50%);width:11%;text-align:center;text-decoration:none;color:inherit;
+        min-height:44px;display:flex;flex-direction:column;align-items:center;}
+  .stop .name{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:14px;line-height:17px;}
+  .stop.later .name{color:var(--muted);}
+  .stop .word{font-size:12px;font-weight:700;line-height:16px;}
+  .stop.done .word{color:var(--accent);}
+  .now-pill{display:inline-block;background:var(--gold);color:#252027;border-radius:10px;padding:0 10px;font-size:12px;font-weight:700;line-height:18px;}
+  /* narrow layout */
+  .narrow{display:none;list-style:none;margin:8px 0 0;padding:0;position:relative;}
+  .narrow::before{content:"";position:absolute;left:21px;top:10px;bottom:46px;width:14px;background:var(--road);border-radius:7px;}
+  .narrow::after{content:"";position:absolute;left:27px;top:14px;bottom:50px;border-left:2px dashed var(--gold-deep);opacity:.55;}
+  .narrow li{position:relative;display:flex;align-items:center;gap:14px;min-height:48px;}
+  .narrow a{display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;min-height:48px;width:100%;}
+  .narrow .dot{position:relative;z-index:1;flex:0 0 42px;height:42px;}
+  .narrow .txt .name{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:16px;line-height:19px;}
+  .narrow .txt .word{font-size:12px;font-weight:700;color:var(--muted);}
+  .narrow li.done .word{color:var(--accent);}
+  .narrow li.later .name{color:var(--muted);}
+  .narrow li.castle{min-height:60px;}
+  @media (max-width:620px){ .wide{display:none;} .narrow{display:block;} }
+</style>
+</head>
+<body>
+<section class="road-block" aria-label="The Road to the Campaign">
+  <div class="head"><h2>The Road to the Campaign</h2><span class="sample">Sample state for the mock-up. Two steps done, step three is Now</span></div>
+  <div class="wide" id="wide"></div>
+  <ol class="narrow" id="narrow"></ol>
+</section>
+<script>
+// Sample data only. The live Custom Block reads milestone rows in Tasks.
+const STEPS=[
+ ["Designs & Samples","done"],["Shares & Outreach","done"],["Website Tested & Sign-Up Live","now"],
+ ["Website Launches","later"],["First Freelance Day & Preview Page","later"],["Campaign Page Ready","later"],
+ ["Gamefound Campaign","later"],["The Workshop Opens","later"],["Rewards Delivered","later"]];
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function marker(state,n,size){ // returns svg markup centred on 0,0
+  if(state==="done") return `<g><path d="M-${size*0.5} -${size*0.55}h${size}v${size*0.55}c0 ${size*0.45}-${size*0.5} ${size*0.62}-${size*0.5} ${size*0.62}s-${size*0.5}-${size*0.17}-${size*0.5}-${size*0.62}z" fill="#431A5B" stroke="#D69729" stroke-width="2"/>
+     <path d="M-${size*0.22} -${size*0.05}l${size*0.15} ${size*0.16} ${size*0.3}-${size*0.32}" stroke="#F6F1E7" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  if(state==="now") return `<g><circle r="${size*0.78}" fill="#E7B96A" opacity=".18"/><circle r="${size*0.58}" fill="#E7B96A" stroke="#D69729" stroke-width="2"/>
+     <text y="${size*0.2}" text-anchor="middle" font-family="Alegreya,Georgia,serif" font-weight="700" font-size="${size*0.62}" fill="#252027">${n}</text></g>`;
+  return `<g><circle r="${size*0.48}" fill="${css('--later-fill')}" stroke="${css('--muted')}" stroke-width="1.5"/>
+     <text y="${size*0.17}" text-anchor="middle" font-family="Nunito,system-ui,sans-serif" font-weight="700" font-size="${size*0.46}" fill="${css('--later-text')}">${n}</text></g>`;
+}
+function castle(x,y,s){return `<g transform="translate(${x} ${y}) scale(${s})">
+  <path d="M-30 0v-34h8v6h7v-6h8v6h7v-6h8v6h7v-6h8v6h7v-6h0v34z" fill="#431A5B" stroke="#B37FD2" stroke-width="1.5"/>
+  <path d="M-38 0v-48h12v48zM26 0v-48h12v48z" fill="#431A5B" stroke="#B37FD2" stroke-width="1.5"/>
+  <path d="M-40 -48l8-12 8 12zM24 -48l8-12 8 12z" fill="#0F7B53"/>
+  <path d="M-8 0v-14a8 8 0 0 1 16 0v14z" fill="#290F38"/><path d="M0 -34v-20" stroke="#B3ABBA" stroke-width="1.5"/>
+  <path d="M0 -54h14l-4 4 4 4H0z" fill="#E7B96A"/>
+  <rect x="-35" y="-38" width="5" height="7" rx="2.5" fill="#E7B96A"/><rect x="30" y="-38" width="5" height="7" rx="2.5" fill="#E7B96A"/></g>`;}
+function drawWide(){
+  const box=document.getElementById('wide'); const W=box.clientWidth, H=232, mid=112;
+  const x0=40, x1=W-110; const pts=[];
+  for(let i=0;i<STEPS.length;i++){const t=i/(STEPS.length-1); pts.push([x0+t*(x1-x0), mid+Math.sin(t*Math.PI*2.6)*22]);}
+  // smooth road through points
+  let d=`M${x0-40} ${mid+4} `; d+=`Q ${x0-20} ${pts[0][1]} ${pts[0][0]} ${pts[0][1]} `;
+  for(let i=1;i<pts.length;i++){const [px,py]=pts[i-1],[x,y]=pts[i]; const cx=(px+x)/2; d+=`C ${cx} ${py} ${cx} ${y} ${x} ${y} `;}
+  d+=`C ${pts[8][0]+40} ${pts[8][1]} ${W-80} ${mid+10} ${W-50} ${mid+14}`;
+  const nowIdx=STEPS.findIndex(s=>s[1]==="now");
+  let doneD=`M${x0-40} ${mid+4} Q ${x0-20} ${pts[0][1]} ${pts[0][0]} ${pts[0][1]} `;
+  for(let i=1;i<=nowIdx;i++){const [px,py]=pts[i-1],[x,y]=pts[i]; const cx=(px+x)/2; doneD+=`C ${cx} ${py} ${cx} ${y} ${x} ${y} `;}
+  let svg=`<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+   <path d="M0 ${mid-10} C ${W*0.15} ${mid-46} ${W*0.3} ${mid-30} ${W*0.45} ${mid-44} S ${W*0.8} ${mid-58} ${W} ${mid-30} V ${mid+40} H0z" fill="${css('--hill1')}"/>
+   <path d="M0 ${mid+20} C ${W*0.2} ${mid-6} ${W*0.4} ${mid+14} ${W*0.6} ${mid} S ${W*0.85} ${mid-12} ${W} ${mid+6} V ${mid+60} H0z" fill="${css('--hill2')}"/>`;
+  // a few pines and the watchtower on the hills
+  [[0.235,0.62],[0.255,0.55],[0.66,0.66],[0.68,0.56],[0.045,0.5]].forEach(([fx,s])=>{const x=W*fx,y=mid-30+(1-s)*20;
+    svg+=`<path d="M${x} ${y-26*s}l${9*s} ${18*s}h-${4*s}l${7*s} ${12*s}h-${24*s}l${7*s}-${12*s}h-${4*s}z" fill="#0F7B53" opacity=".55"/>`;});
+  const tx=W*0.47, ty=mid-40;
+  svg+=`<g opacity=".7"><path d="M${tx-6} ${ty}l2-30h8l2 30z" fill="#431A5B"/><path d="M${tx-9} ${ty-30}h18l-9-10z" fill="#5A3173"/><rect x="${tx-1.5}" y="${ty-24}" width="3" height="5" fill="#E7B96A"/></g>`;
+  svg+=`<path d="${d}" stroke="${css('--road')}" stroke-width="24" fill="none" stroke-linecap="round"/>
+   <path d="${doneD}" stroke="#431A5B" stroke-width="24" fill="none" stroke-linecap="round" opacity=".9"/>
+   <path d="${d}" stroke="#D69729" stroke-width="2" stroke-dasharray="7 9" fill="none" opacity=".6"/>`;
+  svg+=castle(W-50, mid+12, 1.05);
+  // signpost at the start
+  svg+=`<g transform="translate(14 ${mid-6})"><path d="M0 26V-10" stroke="#B3ABBA" stroke-width="2.5"/><path d="M-2 -10h22l5 5-5 5H-2z" fill="#D69729"/></g>`;
+  pts.forEach(([x,y],i)=>{svg+=`<g transform="translate(${x} ${y})">${marker(STEPS[i][1],i+1,STEPS[i][1]==="now"?34:30)}</g>`;});
+  svg+=`</svg>`;
+  let html=svg;
+  pts.forEach(([x,y],i)=>{const [name,state]=STEPS[i]; const up=i%2===1;
+    const word=state==="done"?"Done":state==="now"?'<span class="now-pill">Now</span>':"";
+    const top= up? (y-92) : (y+26);
+    html+=`<a class="stop ${state}" href="#step-${i+1}" style="left:${x}px;top:${top}px;${up?'justify-content:flex-end;height:66px':''}" aria-label="Step ${i+1}, ${name}, ${state==='done'?'done':state==='now'?'now':'to come'}">
+      ${up?`<span class="word">${word}</span><span class="name">${name}</span>`:`<span class="name">${name}</span><span class="word">${word}</span>`}</a>`;});
+  box.innerHTML=html;
+}
+function drawNarrow(){
+  const ol=document.getElementById('narrow'); let h="";
+  STEPS.forEach(([name,state],i)=>{
+    const word=state==="done"?"Done":state==="now"?'<span class="now-pill">Now</span>':"To come";
+    h+=`<li class="${state}"><a href="#step-${i+1}"><svg class="dot" viewBox="-21 -21 42 42" aria-hidden="true">${marker(state,i+1,state==="now"?30:28)}</svg>
+        <span class="txt"><span class="name">${name}</span><br><span class="word">${word}</span></span></a></li>`;});
+  h+=`<li class="castle"><svg class="dot" viewBox="-42 -64 84 70" aria-hidden="true" style="flex-basis:56px;height:48px;margin-left:-6px">${castle(0,0,0.95)}</svg><span class="txt"><span class="word">The realm at the end of the road</span></span></li>`;
+  ol.innerHTML=h;
+}
+drawWide(); drawNarrow();
+addEventListener('resize',drawWide);
+</script>
+</body>
+</html>
