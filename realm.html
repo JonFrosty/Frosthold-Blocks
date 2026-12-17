@@ -39,7 +39,7 @@ let HOUSES=[["The Trading Post","Open","trade"],["The Chronicle","Testing","chro
  ["The Tavern","Not Started","tavern"],["The Vault","Paused","vault"],["The Studio","Not Started","studio"],["The Foundry","Closed","foundry"]];
 // Live figures arrive in the address after the # sign, set on the embed inside Notion.
 // Nothing real is stored in this public file. With no # part the samples show.
-const Q=new URLSearchParams(location.hash.slice(1));
+const Q=new URLSearchParams(location.hash.slice(1).replace(/;/g,"&"));
 const ASOF=d=>{const t=new Date(d+"T00:00:00");return isNaN(t)?"":"As of "+t.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});};
 function stamp(extra){if(!Q.has('asof'))return;const e=document.querySelector('.head .sample');if(e)e.textContent=ASOF(Q.get('asof'))+(extra?". "+extra:"");}
 if(Q.has('asof')&&/^[NTOPC]{8}$/.test(Q.get('s')||'')){const c=Q.get('s'),W={N:"Not Started",T:"Testing",O:"Open",P:"Paused",C:"Closed"};HOUSES=HOUSES.map((x,i)=>[x[0],W[c[i]],x[2]]);}
