@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>At a Glance - Mock-Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: dark light;
+    --page:#191919; --tile:#252027; --tile-edge:#332D36; --text:#F6F1E7; --muted:#B3ABBA;
+    --accent:#B37FD2; --gold:#E7B96A; --gold-deep:#D69729; --purple:#431A5B; --emerald:#0F7B53; --alert:#D9363E;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --page:#FFFFFF; --tile:#F6F1E7; --tile-edge:#ECE4D5; --text:#252027; --muted:#6D6374; --accent:#431A5B; --gold:#845B15; }
+  }
+  html,body{margin:0;background:var(--page);}
+  body{font-family:Nunito,system-ui,sans-serif;color:var(--text);padding:8px 10px;}
+  .glance{max-width:1480px;}
+  .head{display:flex;align-items:baseline;gap:12px;margin:0 2px 6px;}
+  .head h2{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:17px;line-height:22px;margin:0;color:var(--accent);}
+  .head .sample{font-size:12px;color:var(--muted);}
+  .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;}
+  .tile{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;background:var(--tile);
+        border:1px solid var(--tile-edge);border-radius:10px;text-decoration:none;color:inherit;}
+  .tile svg{flex:0 0 40px;width:40px;height:40px;}
+  .num{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:26px;line-height:26px;}
+  .label{font-size:12.5px;line-height:16px;color:var(--muted);font-weight:600;}
+  .tile.warn{border-color:var(--gold-deep);}
+  .pill{font-family:Nunito,system-ui,sans-serif;font-size:12px;line-height:18px;font-weight:700;vertical-align:4px;padding:1px 8px;border-radius:10px;background:#E7B96A;color:#252027;}
+  @media (max-width:620px){
+    .tiles{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .tile:last-child{grid-column:1 / -1;}
+  }
+</style>
+</head>
+<body>
+<div class="glance" role="region" aria-label="At a Glance">
+  <div class="head"><h2>At a Glance</h2><span class="sample">Sample figures for the mock-up, not live</span></div>
+  <div class="tiles">
+
+    <a class="tile" href="#today" aria-label="On Today, 4 tasks">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <circle cx="20" cy="24" r="9" fill="#E7B96A"/>
+        <g stroke="#E7B96A" stroke-width="2" stroke-linecap="round">
+          <path d="M20 8v4M8.5 13.5l2.8 2.8M31.5 13.5l-2.8 2.8M4 24h4M32 24h4"/>
+        </g>
+        <path d="M2 30c7-5 13-5 18-2s11 3 18-1v11H2z" fill="#431A5B"/>
+        <path d="M17 39c1-4 3-7 7-9" stroke="#D69729" stroke-width="1.6" fill="none" stroke-dasharray="2 2"/>
+      </svg>
+      <div><div class="num">4</div><div class="label">On Today</div></div>
+    </a>
+
+    <a class="tile" href="#due" aria-label="Due by Tomorrow, 2 tasks">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="9" y="4" width="22" height="3.5" rx="1.5" fill="#D69729"/>
+        <rect x="9" y="32.5" width="22" height="3.5" rx="1.5" fill="#D69729"/>
+        <path d="M12 7.5h16c0 7-8 9-8 12.5 0 3.5 8 5.5 8 12.5H12c0-7 8-9 8-12.5C20 16.5 12 14.5 12 7.5z" fill="#332D36" stroke="#B3ABBA" stroke-width="1.4"/>
+        <path d="M15 12h10c-1 3-5 4-5 6.5C20 16 16 15 15 12z" fill="#E7B96A"/>
+        <path d="M14.5 31.5c1.5-4 4-5.5 5.5-5.5s4 1.5 5.5 5.5z" fill="#E7B96A"/>
+      </svg>
+      <div><div class="num">2</div><div class="label">Due by Tomorrow</div></div>
+    </a>
+
+    <a class="tile" href="#decisions" aria-label="Decisions Waiting, 3">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M9 8h20a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H11" fill="#F6F1E7"/>
+        <path d="M9 8a4 4 0 0 0-4 4v2h8v-2a4 4 0 0 0-4-4z" fill="#ECE4D5"/>
+        <rect x="9" y="8" width="20" height="26" rx="1.5" fill="#F6F1E7" stroke="#6D6374" stroke-width="1.2"/>
+        <g stroke="#6D6374" stroke-width="1.6" stroke-linecap="round"><path d="M13 15h12M13 19.5h12M13 24h7"/></g>
+        <circle cx="27" cy="29" r="5.5" fill="#B37FD2"/><circle cx="27" cy="29" r="2.4" fill="#431A5B"/>
+        <path d="M24 33.5l-1.5 4.5 3-1.5 1.5 2 .5-4.5" fill="#B37FD2"/>
+      </svg>
+      <div><div class="num">3</div><div class="label">Decisions Waiting</div></div>
+    </a>
+
+    <a class="tile warn" href="#dragons" aria-label="Dragons Awake, 1. Needs a look">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M6 27c2-7 8-11 15-11 3 0 5-3 4-6l5 3c2 1 4 3 4 6l-3 1c-1 3-4 4-6 4l-2 4h-4l1-4c-4 0-6 2-8 5z" fill="#0F7B53"/>
+        <path d="M14 18l-3-7 6 4zM19 16l-1-8 5 6z" fill="#18A06E"/>
+        <circle cx="29" cy="16.5" r="1.4" fill="#E7B96A"/>
+        <path d="M34 19c2 0 3-1 4-2-1 3-2 4-4 4.5 1.5.5 2.5 2 2.5 3.5-1.5-1.2-3-1.5-4-1.2z" fill="#D9363E"/>
+        <path d="M4 34h32" stroke="#332D36" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div><div class="num">1 <span class="pill">Look</span></div><div class="label">Dragon Awake</div></div>
+    </a>
+
+    <a class="tile" href="#launch" aria-label="Days to Launch, 41">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M6 36V16h5v4h4v-4h5v4h4v-4h5v4h4v-4h1v20z" fill="#431A5B" stroke="#B37FD2" stroke-width="1.2"/>
+        <path d="M16 36v-7a4 4 0 0 1 8 0v7z" fill="#191919"/>
+        <path d="M20 16V4" stroke="#B3ABBA" stroke-width="1.4"/>
+        <path d="M20 4.5h10l-3 3 3 3H20z" fill="#0F7B53"/>
+        <rect x="9" y="23" width="3" height="4" rx="1.5" fill="#E7B96A"/><rect x="28" y="23" width="3" height="4" rx="1.5" fill="#E7B96A"/>
+      </svg>
+      <div><div class="num">41</div><div class="label">Days to Launch</div></div>
+    </a>
+
+  </div>
+</div>
+</body>
+</html>
