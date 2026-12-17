@@ -8,3 +8,4 @@ Juan approved publishing all four designs on 17 December 2026. Figures and state
 - road-to-the-campaign.html
 - scorecard.html
 - realm.html
+- map-of-the-realm.html, the drawn map of the Realm. It holds no page ids. Notion passes them after the # sign, in the order given at the top of the file.
