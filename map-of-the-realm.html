@@ -143,16 +143,17 @@ function draw(){
     let d=`M${x} ${y+h}V${y}`; for(let k=0;k<n;k++){const a=x+k*step;
       d+=(k?`V${y}`:'')+`H${a+mw}V${y+mer}`+(k<n-1?`H${x+(k+1)*step}`:'');}
     d+=`V${y+mer}H${x+w}V${y+h}Z`; return `<path d="${d}" fill="${fill}"/>`;}
+  const uni=20+Math.max(...[...Array(17)].map((_,i)=>L[i].h));
   const rowsH=(idx)=>20+Math.max(...idx.map(i=>L[i].h));
   // keep geometry
   const keepRows=[];for(let r=0;r<12/kc;r++)keepRows.push([...Array(kc)].map((_,c)=>r*kc+c));
   const kInW=kc*rw+(kc-1)*g, kW=kInW+2*T;
-  const gateW=kc===2?kInW:rw+56; L[17]=lay(17,gateW); const gateH=20+L[17].h;
-  const kRH=keepRows.map(rowsH);
+  const gateW=kc===2?kInW:rw+56; L[17]=lay(17,gateW); const gateH=Math.max(uni,20+L[17].h);
+  const kRH=keepRows.map(()=>uni);
   const kH=mer+T+kRH.reduce((a,b)=>a+b,0)+(kRH.length)*g+gateH+T+24;
   // wing geometry: The Sanctum spans the top floor
   const wInW=2*rw+g, wW=wInW+2*T; L[12]=lay(12,wInW);
-  const wRows=[[12],[13,14],[15,16]]; const wRH=wRows.map(rowsH);
+  const wRows=[[12],[13,14],[15,16]]; const wRH=wRows.map(()=>uni);
   const wH=mer+T+wRH.reduce((a,b)=>a+b,0)+(wRH.length-1)*g+T+20;
   let kx,ky,wx,wy;
   if(side){W=2*P+kW+32+wW; kx=P;ky=top; wx=kx+kW+32; wy=ky+kH-wH; H=ky+kH+16;}
