@@ -57,10 +57,17 @@
 </section>
 <script>
 // Sample data only. The live Custom Block reads milestone rows in Tasks.
-const STEPS=[
+let STEPS=[
  ["Designs & Samples","done"],["Shares & Outreach","done"],["Website Tested & Sign-Up Live","now"],
  ["Website Launches","later"],["First Freelance Day & Preview Page","later"],["Campaign Page Ready","later"],
  ["Gamefound Campaign","later"],["The Workshop Opens","later"],["Rewards Delivered","later"]];
+// Live figures arrive in the address after the # sign, set on the embed inside Notion.
+// Nothing real is stored in this public file. With no # part the samples show.
+const Q=new URLSearchParams(location.hash.slice(1));
+const ASOF=d=>{const t=new Date(d+"T00:00:00");return isNaN(t)?"":"As of "+t.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});};
+function stamp(extra){if(!Q.has('asof'))return;const e=document.querySelector('.head .sample');if(e)e.textContent=ASOF(Q.get('asof'))+(extra?". "+extra:"");}
+if(Q.has('asof')&&/^[012]{9}$/.test(Q.get('s')||'')){const c=Q.get('s');STEPS=STEPS.map((x,i)=>[x[0],["later","now","done"][+c[i]]]);}
+
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 function marker(state,n,size){ // returns svg markup centred on 0,0
   if(state==="done") return `<g><path d="M-${size*0.5} -${size*0.55}h${size}v${size*0.55}c0 ${size*0.45}-${size*0.5} ${size*0.62}-${size*0.5} ${size*0.62}s-${size*0.5}-${size*0.17}-${size*0.5}-${size*0.62}z" fill="#431A5B" stroke="#D69729" stroke-width="2"/>
@@ -121,7 +128,7 @@ function drawNarrow(){
   h+=`<li class="castle"><svg class="dot" viewBox="-42 -64 84 70" aria-hidden="true" style="flex-basis:56px;height:48px;margin-left:-6px">${castle(0,0,0.95)}</svg><span class="txt"><span class="word">The realm at the end of the road</span></span></li>`;
   ol.innerHTML=h;
 }
-drawWide(); drawNarrow();
+drawWide(); drawNarrow(); stamp(STEPS.every(x=>x[1]==='later')?'No step is marked as started yet':'');
 addEventListener('resize',drawWide);
 </script>
 </body>

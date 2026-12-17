@@ -35,8 +35,15 @@
 </section>
 <script>
 // Sample data only. The live Custom Block reads the Houses database.
-const HOUSES=[["The Trading Post","Open","trade"],["The Chronicle","Testing","chronicle"],["The Drafting Room","Testing","drafting"],["The Workshop","Not Started","workshop"],
+let HOUSES=[["The Trading Post","Open","trade"],["The Chronicle","Testing","chronicle"],["The Drafting Room","Testing","drafting"],["The Workshop","Not Started","workshop"],
  ["The Tavern","Not Started","tavern"],["The Vault","Paused","vault"],["The Studio","Not Started","studio"],["The Foundry","Closed","foundry"]];
+// Live figures arrive in the address after the # sign, set on the embed inside Notion.
+// Nothing real is stored in this public file. With no # part the samples show.
+const Q=new URLSearchParams(location.hash.slice(1));
+const ASOF=d=>{const t=new Date(d+"T00:00:00");return isNaN(t)?"":"As of "+t.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});};
+function stamp(extra){if(!Q.has('asof'))return;const e=document.querySelector('.head .sample');if(e)e.textContent=ASOF(Q.get('asof'))+(extra?". "+extra:"");}
+if(Q.has('asof')&&/^[NTOPC]{8}$/.test(Q.get('s')||'')){const c=Q.get('s'),W={N:"Not Started",T:"Testing",O:"Open",P:"Paused",C:"Closed"};HOUSES=HOUSES.map((x,i)=>[x[0],W[c[i]],x[2]]);}
+
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const STYLE={"Not Started":{fill:()=>css('--ns-fill'),text:()=>css('--ns-text'),stroke:"#5A3173"},
  "Testing":{fill:()=>"#431A5B",text:()=>"#F6F1E7",stroke:"#D69729"},"Open":{fill:()=>"#0F7B53",text:()=>"#F6F1E7",stroke:"#D69729"},
@@ -71,7 +78,7 @@ function draw(){
       <text x="${cx}" y="${cy+w*0.3}" text-anchor="middle" font-family="Nunito,system-ui,sans-serif" font-weight="700" font-size="12" fill="${tc}">${status}</text></a>`;});
   s+=`</svg>`; box.innerHTML=s;
 }
-draw(); addEventListener('resize',draw);
+draw(); addEventListener('resize',draw); stamp();
 </script>
 </body>
 </html>

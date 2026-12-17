@@ -63,14 +63,23 @@ const PICS={
  freelance:`<svg class="pic" viewBox="0 0 44 44" aria-hidden="true"><rect x="5" y="9" width="26" height="30" rx="3" fill="#F6F1E7"/><rect x="5" y="9" width="26" height="8" rx="3" fill="#431A5B"/>
    <g fill="#B3ABBA"><rect x="9" y="21" width="4" height="4" rx="1"/><rect x="16" y="21" width="4" height="4" rx="1"/><rect x="23" y="21" width="4" height="4" rx="1"/><rect x="9" y="29" width="4" height="4" rx="1"/><rect x="16" y="29" width="4" height="4" rx="1"/></g>
    <path d="M40 4c-6 2-12 9-15 19l2 1c4-8 9-14 13-20z" fill="#E7B96A"/><path d="M25 23l-2 6 4-4" fill="#D69729"/></svg>`};
-const M=[
+let M=[
  {name:"Unpaid Visits a Month", pic:"visits", actual:1240, plan:1000, fmt:v=>v.toLocaleString('en-GB'), higher:true},
- {name:"Share of Visitors Who Buy", pic:"buy", actual:1.4, plan:2.0, fmt:v=>v.toFixed(1)+" %", higher:true},
+ {name:"Share of Visitors Who Buy", pic:"buy", actual:1.4, plan:2.0, fmt:v=>(+v.toFixed(2))+" %", higher:true},
  {name:"Advert Return by Channel", pic:"advert", actual:2.6, plan:3.0, fmt:v=>v.toFixed(1)+" to 1", higher:true},
  {name:"Gamefound Followers", pic:"followers", actual:312, plan:250, fmt:v=>v.toLocaleString('en-GB'), higher:true},
  {name:"Freelance Days Billed", pic:"freelance", actual:null, plan:4, fmt:v=>String(v), higher:true}];
+// Live figures arrive in the address after the # sign, set on the embed inside Notion.
+// Nothing real is stored in this public file. With no # part the samples show.
+const Q=new URLSearchParams(location.hash.slice(1));
+const ASOF=d=>{const t=new Date(d+"T00:00:00");return isNaN(t)?"":"As of "+t.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});};
+function stamp(extra){if(!Q.has('asof'))return;const e=document.querySelector('.head .sample');if(e)e.textContent=ASOF(Q.get('asof'))+(extra?". "+extra:"");}
+if(Q.has('asof')){const K={visits:'v',buy:'b',advert:'a',followers:'f',freelance:'d'};
+  M=M.map(m=>{const p=(Q.get(K[m.pic])||'-,-').split(',');const f=x=>x===undefined||x==='-'||isNaN(parseFloat(x))?null:parseFloat(x);
+    return Object.assign({},m,{actual:f(p[0]),plan:f(p[1])});});}
+
 function gauge(a,p){
-  if(a==null) return `<svg class="gauge" viewBox="0 0 200 26" preserveAspectRatio="none" aria-hidden="true">
+  if(a==null||p==null) return `<svg class="gauge" viewBox="0 0 200 26" preserveAspectRatio="none" aria-hidden="true">
      <rect x="0" y="12" width="200" height="8" rx="4" fill="none" stroke="var(--muted)" stroke-dasharray="4 4"/></svg>`;
   const max=Math.max(a,p)*1.18, ax=200*a/max, px=200*p/max;
   return `<svg class="gauge" viewBox="0 0 200 26" preserveAspectRatio="none" aria-hidden="true">
@@ -79,14 +88,15 @@ function gauge(a,p){
      <path d="M${px} 24V1" stroke="#D69729" stroke-width="2"/><path d="M${px} 1h9l-3 3 3 3h-9z" fill="#D69729"/></svg>`;
 }
 document.getElementById('grid').innerHTML=M.map(m=>{
-  const state=m.actual==null?"none":(m.actual>=m.plan?"on":"below");
-  const word={on:"On Mark",below:"Below Mark",none:"No Figure Yet"}[state];
+  const state=m.actual==null?"none":(m.plan==null?"on":(m.actual>=m.plan?"on":"below"));
+  const word=(m.actual!=null&&m.plan==null)?"No Mark Set":{on:"On Mark",below:"Below Mark",none:"No Figure Yet"}[state];
   return `<a class="tile ${state}" href="#${m.pic}" aria-label="${m.name}, ${word}">
     <div class="top">${PICS[m.pic]}<span class="state">${word}</span></div>
     <div class="name">${m.name}</div>
     <div class="fig">${m.actual==null?"No figure yet":m.fmt(m.actual)}</div>
-    <div class="plan">Planned ${m.fmt(m.plan)}</div>
+    <div class="plan">${m.plan==null?"No planned mark":"Planned "+m.fmt(m.plan)}</div>
     ${gauge(m.actual,m.plan)}</a>`;}).join("");
+stamp(Q.get("note")||"");
 </script>
 </body>
 </html>
