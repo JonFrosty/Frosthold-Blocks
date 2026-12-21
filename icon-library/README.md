@@ -58,7 +58,7 @@ The glyphs come from Phosphor Icons, version 2.1.1 of the core package, copyrigh
 | The Treasury | vault | `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple/places/treasury.png` |
 | The Clockwork Room | gear-six | `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple/places/clockwork-room.png` |
 | The Forge | hammer | `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple/places/forge.png` |
-| The Quartermaster | package | `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple/places/quartermaster.png` |
+| The Quartermaster's Store | package | `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple/places/quartermaster.png` |
 | The Guildhall | shield-chevron | `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple/places/guildhall.png` |
 | The Scriptorium | feather | `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple/places/scriptorium.png` |
 | The Library | books | `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple/places/library.png` |
@@ -80,7 +80,7 @@ The glyphs come from Phosphor Icons, version 2.1.1 of the core package, copyrigh
 | vault | Places | The Treasury, business money |
 | gear-six | Places | The Clockwork Room, the system |
 | hammer | Places | The Forge, designs and products |
-| package | Places | The Quartermaster, orders and stock, order issues |
+| package | Places | The Quartermaster's Store, orders and stock, order issues |
 | shield-chevron | Places | The Guildhall, docs and SOPs |
 | feather | Places | The Scriptorium, lore and writing |
 | books | Places | The Library, sources and knowledge |

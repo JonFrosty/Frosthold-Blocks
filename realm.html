@@ -26,7 +26,7 @@
 </head>
 <body>
 <section class="card" aria-label="The Realm">
-  <div class="head"><h2>The Realm</h2><span class="sample">Sample statuses for the mock-up. Today all eight houses read Not Started</span></div>
+  <div class="head"><h2>The Realm</h2><span class="sample">Sample statuses for the mock-up. Today all eight guilds read Not Started</span></div>
   <div id="realm"></div>
   <div class="key" aria-hidden="true">
     <span><i style="background:var(--ns-fill);border:1px solid #B3ABBA"></i>Not Started</span><span><i style="background:#431A5B"></i>Testing</span>
@@ -34,9 +34,9 @@
   </div>
 </section>
 <script>
-// Sample data only. The live Custom Block reads the Houses database.
-let HOUSES=[["The Trading Post","Open","trade"],["The Chronicle","Testing","chronicle"],["The Drafting Room","Testing","drafting"],["The Workshop","Not Started","workshop"],
- ["The Tavern","Not Started","tavern"],["The Vault","Paused","vault"],["The Studio","Not Started","studio"],["The Foundry","Closed","foundry"]];
+// Sample data only. The live Custom Block reads the Guilds database.
+let HOUSES=[["Merchants' Guild","Open","trade"],["Chroniclers' Guild","Testing","chronicle"],["Sages' Guild","Testing","drafting"],["Makers' Guild","Not Started","workshop"],
+ ["Adventurers' Guild","Not Started","tavern"],["Stationers' Guild","Paused","vault"],["Painters' Guild","Not Started","studio"],["Artificers' Guild","Closed","foundry"]];
 // Live figures arrive in the address after the # sign, set on the embed inside Notion.
 // Nothing real is stored in this public file. With no # part the samples show.
 const Q=new URLSearchParams(location.hash.slice(1).replace(/;/g,"&"));
@@ -66,7 +66,7 @@ function draw(){
     HOUSES.forEach((_,i)=>pos.push([w/2+i*0.75*w+4, h/2+(i%2?h/2:0)+4])); W=w*6.25+8; H=h*1.5+8; }
   else { w=Math.min(150,(avail-12)/1.75); const h=w*Math.sqrt(3)/2;
     HOUSES.forEach((_,i)=>{const col=i%2,row=Math.floor(i/2); pos.push([w/2+col*0.75*w+4, h/2+row*h+(col?h/2:0)+4]);}); W=w*1.75+8; H=h*4.5+8; }
-  const gap=4; let s=`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" width="${W.toFixed(0)}" role="list" aria-label="The eight houses">`;
+  const gap=4; let s=`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" width="${W.toFixed(0)}" role="list" aria-label="The eight guilds">`;
   HOUSES.forEach(([name,status,pic],i)=>{const [cx,cy]=pos[i]; const st=STYLE[status]; const tc=st.text();
     const nameSize=w>150?15:14; const words=name.replace(/^The /,'The\u00a0').split(' ');
     const lines=words.length>1&&name.length>13?[words.slice(0,Math.ceil(words.length/2)).join(' '),words.slice(Math.ceil(words.length/2)).join(' ')]:[name];
