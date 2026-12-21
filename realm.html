@@ -36,7 +36,7 @@
 <script>
 // Sample data only. The live Custom Block reads the Guilds database.
 let HOUSES=[["Merchants' Guild","Open","trade"],["Chroniclers' Guild","Testing","chronicle"],["Sages' Guild","Testing","drafting"],["Makers' Guild","Not Started","workshop"],
- ["Adventurers' Guild","Not Started","tavern"],["Stationers' Guild","Paused","vault"],["Painters' Guild","Not Started","studio"],["Artificers' Guild","Closed","foundry"]];
+ ["Adventurers' Guild","Not Started","tavern"],["Stationers' Guild","Paused","undercroft"],["Painters' Guild","Not Started","gallery"],["Artificers' Guild","Closed","masterworks"]];
 // Live figures arrive in the address after the # sign, set on the embed inside Notion.
 // Nothing real is stored in this public file. With no # part the samples show.
 const Q=new URLSearchParams(location.hash.slice(1).replace(/;/g,"&"));
@@ -55,9 +55,9 @@ const PIC={
  drafting:c=>`<path d="M16 3v4M16 7l-8 21M16 7l8 21" stroke="${c}" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="8" r="3" fill="#D69729"/><path d="M9 20h14" stroke="${c}" stroke-width="1.5" stroke-dasharray="2 2"/>`,
  workshop:c=>`<path d="M5 14h16l3-4h4v4l-4 3H18v5h4v4H8v-4h4v-5H5z" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/><path d="M22 4l4 4" stroke="#D69729" stroke-width="3" stroke-linecap="round"/>`,
  tavern:c=>`<path d="M7 9h14v17a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z" fill="none" stroke="${c}" stroke-width="2"/><path d="M21 13h3a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-3" fill="none" stroke="${c}" stroke-width="2"/><path d="M6 9c0-3 2-5 4-4 1-2 4-2 5 0 2-1 5 0 6 3" fill="#D69729"/>`,
- vault:c=>`<rect x="4" y="5" width="24" height="22" rx="3" fill="none" stroke="${c}" stroke-width="2"/><circle cx="16" cy="16" r="6" fill="none" stroke="${c}" stroke-width="2"/><path d="M16 10v12M10 16h12" stroke="#D69729" stroke-width="2"/><path d="M8 27v3M24 27v3" stroke="${c}" stroke-width="2"/>`,
- studio:c=>`<path d="M8 29l5-16M24 29l-5-16M16 6v23" stroke="${c}" stroke-width="2" stroke-linecap="round"/><rect x="7" y="8" width="18" height="12" rx="1.5" fill="none" stroke="${c}" stroke-width="2"/><circle cx="13" cy="14" r="2" fill="#D69729"/><path d="M15 18l4-4 4 4" stroke="#D69729" stroke-width="1.5" fill="none"/>`,
- foundry:c=>`<path d="M4 28V14l7 4v-4l7 4v-4l7 4V4h4v24z" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/><path d="M8 23h3M14 23h3M20 23h3" stroke="#D69729" stroke-width="2.5"/>`};
+ undercroft:c=>`<path d="M4 28V15a6 6 0 0 1 12 0v13M16 28V15a6 6 0 0 1 12 0v13" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 28h28M4 5h24" stroke="${c}" stroke-width="2" stroke-linecap="round"/><rect x="7" y="21" width="6" height="7" rx="1.5" fill="none" stroke="#D69729" stroke-width="2"/><path d="M19 24h6M19 20h6" stroke="#D69729" stroke-width="2" stroke-linecap="round"/>`,
+ gallery:c=>`<path d="M16 3l-5 5M16 3l5 5" stroke="${c}" stroke-width="2" stroke-linecap="round"/><rect x="4" y="8" width="24" height="19" rx="1.5" fill="none" stroke="${c}" stroke-width="2"/><path d="M8 23l5-7 4 4 3-3 4 6z" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/><circle cx="22" cy="13" r="2" fill="#D69729"/>`,
+ masterworks:c=>`<path d="M16 3l6 6-6 9-6-9z" fill="none" stroke="#D69729" stroke-width="2" stroke-linejoin="round"/><path d="M10 9h12" stroke="#D69729" stroke-width="2"/><path d="M11 21h10M9 21l-2 7h18l-2-7M5 28h22" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`};
 function hexPts(cx,cy,w){const r=w/2,h=r*Math.sqrt(3)/2; return [[cx-r,cy],[cx-r/2,cy-h],[cx+r/2,cy-h],[cx+r,cy],[cx+r/2,cy+h],[cx-r/2,cy+h]].map(p=>p.map(v=>v.toFixed(1)).join(',')).join(' ');}
 function draw(){
   const box=document.getElementById('realm'); const avail=box.clientWidth; const wide=avail>620;
