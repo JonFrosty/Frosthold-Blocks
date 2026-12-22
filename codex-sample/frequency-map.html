@@ -32,19 +32,26 @@
   .src[aria-pressed=true] span{background:var(--accent);color:var(--purple-dark);} .src span{display:inline-block;padding:2px 8px;margin-left:-3px;border-radius:var(--r-sm);}
   .picking .src{color:var(--text-muted);} .picking .src.foe{color:var(--text);}
   .compact .src{line-height:20px;padding:0 5px;display:flex;align-items:flex-start;} .compact .src span{padding:0 5px;text-shadow:0 0 3px var(--page),0 0 3px var(--page);} .compact .src[aria-pressed=true] span{text-shadow:none;}
-  #freq{width:200px;} #fv{min-width:64px;}
+  /* controls. Two groups. The frequency takes the spare width */
+  .controls{display:grid;grid-template-columns:1fr;}
+  #freq{flex:1;width:0;min-width:0;height:42px;} #fv{min-width:64px;text-align:right;}
+  #zones{gap:var(--s1);} #zones .btn{padding:var(--s2);flex:1 1 auto;}
   .btn:disabled{opacity:.45;cursor:not-allowed;border-color:transparent;}
   .readout h3{font-variant-numeric:lining-nums;} .readout p+p,.zs+p{margin-top:var(--s1);} .readout b{font-weight:700;}
   .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
-  #c-zones{width:100%;align-items:flex-start;} #c-zones .label{padding-top:var(--s2);}
-  /* In Notion's 704 px the frequency sits beside the zones and the gaps are 10 px, so the block stays under 900 px */
-  @media (min-width:660px) and (max-width:899px){
-    .controls{display:grid;grid-template-columns:1fr auto;gap:var(--s4);margin-top:var(--s2);} .readout,.source{margin-top:var(--s2);}
-    #c-freq{display:grid;grid-template-columns:1fr auto;grid-template-rows:42px 42px;gap:var(--s1) var(--s2);} #fv{grid-area:1/2;text-align:right;} #freq{grid-area:2/1;width:100%;min-width:0;height:40px;}
-    #zones{gap:var(--s1);width:335px;} #zones .btn{padding:var(--s2);flex:1 1 auto;} #c-zones .label{padding:0;line-height:42px;}
-    .zs p{display:inline;} .zs+p{margin-top:var(--s1);}
+  /* The frequency sits beside the zones, and each group is two lines tall */
+  @media (min-width:660px){ .controls{grid-template-columns:1fr auto;} }
+  @media (min-width:660px) and (max-width:1199px){
+    #c-freq{display:grid;grid-template-columns:1fr auto;grid-template-rows:42px 42px;gap:var(--s1) var(--s2);} #fv{grid-area:1/2;} #freq{grid-area:2/1;width:100%;}
+    #zones{width:335px;}
   }
-  @media (max-width:619px){ .controls{gap:var(--s2);} #c-freq{width:100%;} #fl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);} #freq{flex:1;width:0;min-width:0;} #c-zones{flex-wrap:wrap;} #c-zones .label{width:100%;padding:0;} #zones{gap:var(--s1);} #zones .btn{padding:var(--s2);} }
+  @media (min-width:660px) and (max-width:899px){ .zs p{display:inline;} .zs+p{margin-top:var(--s1);} }
+  /* The article links share the heading's line, which wins back the height the group outlines need */
+  @media (min-width:900px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout>p,.zs{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  @media (max-width:619px){ #fl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);} }
   @media (prefers-color-scheme: light){ .btn.is-on,.src[aria-pressed=true] span{color:var(--page);} }
 </style>
 </head>
@@ -52,15 +59,19 @@
 <section class="block" aria-labelledby="t">
   <div class="block-head">
     <h2 class="block-title" id="t">The Frequency Map</h2>
-    <p class="block-hint">Drag across the map, or pick a source.</p>
   </div>
   <div class="stage-frame"><div class="stage" id="stage"></div></div>
-  <div class="controls">
-    <div class="control" id="c-freq"><label for="freq" id="fl">Frequency</label><input type="range" id="freq" min="0" max="180" step="1"><span class="value" id="fv"></span><button class="btn" id="hear" type="button">Hear It</button></div>
-    <div class="control" id="c-zones"><span class="label" id="zl">Zones</span><div class="btn-row" id="zones" role="group" aria-labelledby="zl"></div></div>
+  <p class="block-guide">Drag across the map, pick a source, and watch what competes with it.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Sound</legend>
+      <div class="control" id="c-freq"><label for="freq" id="fl">Frequency</label><input type="range" id="freq" min="0" max="180" step="1"><span class="value" id="fv"></span><button class="btn" id="hear" type="button">Hear It</button></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Zones</legend>
+      <div class="btn-row" id="zones"></div>
+    </fieldset>
   </div>
   <div class="readout" id="readout" aria-live="polite"></div>
-  <p class="source">From the Church Live Sound Mixing skill, EQ &amp; Frequency Map and Starting Points by Source. Edges overlap and vary by voice and instrument.</p>
+  <p class="source">From the Church Live Sound Mixing skill. Edges overlap and vary by voice and instrument.</p>
 </section>
 <script>
 // Addresses of the Codex articles this block leads to. "#" means not made yet, and the link is not drawn.
@@ -117,12 +128,12 @@ const zonesAt=f=>ZONES.filter(z=>f>=z[3]&&f<=z[4]).filter((z,i,a)=>!(a.length>1&
 let idx=72, pick=null, on=new Set(["mud","cons","sib"]), L=null;
 
 function layout(){
-  const W=$('stage').clientWidth, small=W<560, mid=!small&&W<820, x0=small?14:142, x1=W-(small?22:24), rowH=mid?28:40, top=34;
+  const W=$('stage').clientWidth, small=W<560, mid=!small&&W<1000, tight=!small&&W<780, x0=small?14:142, x1=W-(small?22:24), rowH=small?40:tight?23:mid?28:35, top=34;
   const X=f=>x0+(x1-x0)*Math.log10(f/20)/3;
   // zone names take the first free line, worked out with every zone on, so nothing moves when one is switched
   const ends=[]; const place=ZONES.map(z=>{const a=X(z[3]),b=X(z[4]),w=z[1].length*8.4+6,c=Math.min(W-w/2-2,Math.max(w/2+2,(a+b)/2)),l=Math.min(a,c-w/2),r=Math.max(b,c+w/2);
     let k=0; while(ends[k]!==undefined&&ends[k]>l-3)k++; ends[k]=r; return {a,b,c,k};});
-  const rowsB=top+SOURCES.length*rowH, laneH=25, axisY=rowsB+(small?8:mid?-1:3)+ends.length*laneH, H=axisY+(small?50:27);
+  const rowsB=top+SOURCES.length*rowH, laneH=tight?22:25, axisY=rowsB+(small?8:tight||!mid?3:-1)+ends.length*laneH, H=axisY+(small?50:27);
   L={W,H,X,x0,x1,top,rowH,rowsB,axisY,small};
   let g='';
   for(let d=1;d<=4;d++) for(let m=1;m<10;m++){const f=m*10**d; if(f<20||f>20000||[1,2,5].includes(m)) continue; g+=`<path class="grid minor" d="M${X(f).toFixed(1)},${top}V${axisY}"/>`;}

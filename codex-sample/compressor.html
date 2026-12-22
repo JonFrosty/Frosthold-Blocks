@@ -45,12 +45,20 @@
   .slide input{grid-column:1/-1;width:100%;height:40px;}
   .slide input:focus-visible{outline-offset:-4px;}
   .readout h3{font-variant-numeric:lining-nums;}
-  .controls{justify-content:space-between;}
-  #play{min-width:90px;margin-left:auto;}
-  .btn-row{width:100%;}
+  /* controls. Three groups. The three sliders take a row of their own */
+  .controls{display:grid;grid-template-columns:1fr;}
+  #play{min-width:90px;width:100%;}
+  .btn-row .btn{flex:1 1 auto;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto;} #g-comp{grid-column:1/-1;} }
+  @media (min-width:900px){ .btn-row .btn{flex:none;} }
   .btn[aria-pressed=false]{background:var(--surface-raised);}
   .readout p + p{margin-top:var(--s1);}
   .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  /* The article links share the heading's line, which wins back the height the group outlines need */
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
   .wrap{position:relative;}
   #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
   .source{text-wrap:balance;}
@@ -60,27 +68,29 @@
 <section class="block" aria-labelledby="t">
   <div class="block-head">
     <h2 class="block-title" id="t">What a Compressor Does</h2>
-    <p class="block-hint">Drag the gold threshold.</p>
   </div>
   <div class="stage-frame"><div class="stage" id="stage"></div></div>
-  <div class="controls">
-    <div class="sliders">
+  <p class="block-guide">Drag the gold threshold down, raise the ratio, and watch how much is taken off.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group" id="g-comp"><legend class="control-group-title">The Compressor</legend><div class="sliders">
       <div class="slide"><label for="th">Threshold</label><output class="value" id="thv" for="th"></output><input type="range" id="th" min="-12" max="10" step="1"></div>
       <div class="slide"><label for="ra">Ratio</label><output class="value" id="rav" for="ra"></output><input type="range" id="ra" min="1" max="10" step="0.5"></div>
       <div class="slide"><label for="mk">Make-Up Gain</label><output class="value" id="mkv" for="mk"></output><input type="range" id="mk" min="0" max="10" step="1"></div>
-    </div>
-    <div class="btn-row" role="group" aria-label="Ready-made settings and playback">
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">Starting Points</legend><div class="btn-row">
       <button class="btn" type="button" data-p="live">Live Vocal</button>
       <button class="btn" type="button" data-p="studio">Studio Vocal</button>
       <button class="btn" type="button" data-p="off">No Compression</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
       <button class="btn" id="play" type="button">Pause</button>
-    </div>
+    </fieldset>
   </div>
   <div class="wrap">
     <div class="readout" id="readout" aria-live="polite"></div>
     <div class="readout" id="ghost" aria-hidden="true"></div>
   </div>
-  <p class="source">From the Live Sound Mixing skill, Compression, Gates & Limiters. The voice is a made-up example and 0 dB is meter 0 on the desk.</p>
+  <p class="source">From the Live Sound Mixing skill. The voice is made up. 0&nbsp;dB is meter 0 on the desk.</p>
 </section>
 <script>
 // Addresses of the Codex articles. A link whose value is "#" is not drawn.
@@ -125,8 +135,8 @@ const signed=v=>(v>0?"+":"")+num(v);
 
 /* ---------- Layout ---------- */
 function build(){
-  W=stage.clientWidth; const wide=W>=560, big=W>900; let H, A, B, M;
-  if(wide){ const h=big?310:230, y=52, m=16; A={x:46,y,w:h,h}; const mw=24, mx=W-m-(big?56:48); M={x:mx,y,w:mw,h}; B={x:A.x+A.w+(big?40:22),y,h}; B.w=mx-(big?74:30)-B.x; H=y+h+58; }
+  W=stage.clientWidth; const wide=W>=560, big=W>1200; let H, A, B, M;
+  if(wide){ const h=big?280:195, y=52, m=16; A={x:46,y,w:h,h}; const mw=24, mx=W-m-(big?56:48); M={x:mx,y,w:mw,h}; B={x:A.x+A.w+(big?40:22),y,h}; B.w=mx-(big?74:30)-B.x; H=y+h+58; }
   else { const h=214, x=46; A={x,y:46,w:W-x-14,h}; B={x,y:46+h+104,w:W-x-14-74,h:190}; M={x:W-14-46,y:B.y,w:22,h:190}; H=B.y+190+44; }
   G={A,B,M,wide,H};
   const X=(v)=>A.x+(v-LO)/(HI-LO)*A.w, YA=v=>A.y+A.h-(v-LO)/(HI-LO)*A.h, YB=v=>B.y+B.h-(v-LO)/(HI-LO)*B.h, T=t=>B.x+t*B.w, YM=g=>M.y+g/GR*M.h;
