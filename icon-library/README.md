@@ -1,6 +1,6 @@
 # Frosthold Icon Library
 
-Flat page icons for the Frosthold Notion workspace. Every icon is one Phosphor glyph in one flat colour on a transparent ground, so all of them share the same size, weight, colour and padding. There are 136 glyphs, each in purple, green and gold, plus place-named copies of the 17 place icons.
+Flat page icons for the Frosthold Notion workspace. Every icon is one Phosphor glyph in one flat colour on a transparent ground, so all of them share the same size, weight, colour and padding. There are 188 glyphs, each in purple, green and gold, plus place-named copies of the 17 place icons. Each glyph also has a solid green tile for marking a database.
 
 The older files in the folder `icons/` stay as they are, because live pages still point at them. New work uses this folder.
 
@@ -19,6 +19,15 @@ Green and gold were picked to sit at the same step as the purple. Each is a name
 | Purple #9A63C0 | 4.12 to 1 | 4.27 to 1 |
 | Green #18A06E | 5.27 to 1 | 3.34 to 1 |
 | Gold #C68914 | 5.85 to 1 | 3.00 to 1 |
+
+## Database Tiles
+
+A database is marked by its own glyph cut out of a solid green tile, so it stands apart from the plain green glyphs used for lists and pages. Juan chose this on 22 December 2026.
+
+- The folder `green-tile` holds one tile for every glyph, as a 280 by 280 pixel PNG and an SVG.
+- The tile is a rounded square in green #18A06E that fills the frame less 4 units on each side, with a corner radius of 48 on the 256 grid.
+- The glyph is cut out at 74 percent of its normal size and centred, so the page ground shows through it.
+- A tile is at `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/green-tile/<glyph>.png`.
 
 ## Weight & Size
 
