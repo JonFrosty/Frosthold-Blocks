@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Signal Path</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --air:var(--emerald-light); --wire:var(--accent); --mid:var(--accent); --cream:var(--text); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --air:var(--emerald); --mid:var(--purple-lightest); --cream:var(--surface); } }
+  /* Nothing is dragged here, so a finger on the drawing may scroll the page. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text);}
+  .zone{fill:var(--surface);}
+  .zone-name{fill:var(--text-muted);}
+  .cell{cursor:pointer;outline:none;}
+  .cell .hit{fill:transparent;}
+  .cell .name{font-weight:700;transition:fill var(--t-fast) var(--ease);}
+  .cell .num{fill:var(--text-muted);font-weight:700;transition:fill var(--t-fast) var(--ease);}
+  .cell .mark{fill:none;stroke:var(--hi);stroke-width:2;opacity:0;transition:opacity var(--t-fast) var(--ease);}
+  .cell:hover .mark{opacity:.45;}
+  .cell.is-on .mark{opacity:1;}
+  .cell.is-on .name,.cell.is-on .num{fill:var(--hi);}
+  .cell .ring{fill:none;stroke:var(--focus);stroke-width:2;opacity:0;}
+  .cell:focus-visible .ring{opacity:1;}
+  .scope{fill:var(--surface-raised);}
+  .scope-mid{stroke:var(--text-muted);stroke-opacity:.3;stroke-width:1;}
+  .before{fill:var(--text-muted);fill-opacity:.32;}
+  .wave{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;}
+  .air{stroke:var(--air);} .wire{stroke:var(--wire);}
+  .loop path{fill:none;stroke:var(--air);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;transition:stroke var(--t-fast) var(--ease);}
+  .loop .dash{stroke-dasharray:7 8;}
+  .loop:hover path:not(.wide),.loop.is-on path:not(.wide){stroke:var(--hi);}
+  .loop .wide{stroke:transparent;stroke-width:40;pointer-events:stroke;}
+  .controls{justify-content:space-between;}
+  .key{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);color:var(--text-muted);}
+  .key span{display:inline-flex;align-items:center;gap:var(--s2);}
+  .key svg{width:30px;height:20px;flex:none;}
+  #play{min-width:90px;}
+  .readout p + p{margin-top:var(--s1);}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .wrap{position:relative;}
+  .source{text-wrap:balance;}
+  /* On a phone the words open beside the stage that was tapped, not below the whole drawing. */
+  #card{position:absolute;left:25px;right:var(--s2);margin:0;z-index:1;border:2px solid var(--hi);min-height:0;box-shadow:0 0 0 5px var(--page);}
+  #card .btn{display:block;border-color:var(--border);margin-top:var(--s2);}
+  #card[hidden]{display:none;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">The Signal Path</h2>
+    <p class="block-hint">Choose a stage to see what it does.</p>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="controls">
+    <button class="btn" id="play" type="button">Pause</button>
+    <div class="key" aria-hidden="true">
+      <span><svg viewBox="0 0 30 20"><path class="wave air" d="M2 10q3.25-14 6.5 0t6.5 0t6.5 0t6.5 0"/></svg>Sound in the Air</span>
+      <span><svg viewBox="0 0 30 20"><path class="wave wire" d="M2 10q3.25-14 6.5 0t6.5 0t6.5 0t6.5 0"/></svg>Signal in the Cable</span>
+      <span><svg viewBox="0 0 30 20"><path class="before" d="M1 10Q8 -2 15 10Q22 2 29 10Q22 18 15 10Q8 22 1 10Z"/></svg>Before the Stage</span>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Live Sound Mixing skill. The waves show the idea and are not to scale. The path here leaves out the gate, insert, delay, groups, matrix and speaker processor.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { microphone:"#", gain:"#", eq:"#", compressor:"#", feedback:"#", decibel:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #gain=abc123;feedback=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+
+const LOOP = 10;   // index of the feedback loop, after the ten stages
+const STAGES = [
+  {name:"Voice", does:"The voice makes tiny pressure changes in the air, and everything after it works with that sound.",
+   avoid:"A polite “check one two” tells you little. Ask for real service level, because people get louder in the service."},
+  {name:"Microphone", does:"The microphone turns sound into a very small voltage, the weakest signal on the whole path.",
+   avoid:"Do not let anyone cup a hand round the grille. It wrecks the pickup pattern and invites feedback.", link:["microphone","Read about Microphones"]},
+  {name:"Preamp Gain", does:"The preamp lifts the weak microphone signal up to the working level inside the desk.",
+   avoid:"Do not set it just below clipping. No fader or equaliser further on can undo a clipped signal.", link:["gain","Read about Gain"]},
+  {name:"High-Pass Filter", does:"The high-pass filter takes away the low rumble below a frequency you set and lets the rest through.",
+   avoid:"Do not raise it so far that the voice goes thin. Back off as soon as you hear that.", link:["eq","Read about EQ"]},
+  {name:"Equaliser", does:"The equaliser turns chosen parts of the sound up or down, from bass to treble.",
+   avoid:"Be careful with a boost on a vocal microphone. The frequency you boost is the one that feeds back first.", link:["eq","Read about EQ"]},
+  {name:"Compressor", does:"The compressor turns the loud moments down by itself, so loud and quiet words sit closer together.",
+   avoid:"Do not add a lot of make-up gain on an open microphone. It uses up the margin before feedback.", link:["compressor","Read about Compressors"]},
+  {name:"Fader", does:"The fader sets how much of the channel goes out to the mix. At 0 it neither boosts nor cuts.",
+   avoid:"Do not hide a gain problem with the fader. One stuck near the top or the bottom means the gain is wrong.", link:["decibel","Read about the Decibel"]},
+  {name:"Main Mix", does:"The main mix adds every channel together into the one signal that goes to the speakers.",
+   avoid:"Do not send a channel to its group and straight to the main mix as well. It arrives twice and jumps in level."},
+  {name:"Powered Speaker", does:"The amplifier inside the cabinet makes the signal strong enough to move the speaker, which turns it back into sound.",
+   avoid:"Do not switch the speakers on first. They go on last and off first, so that no thump reaches them."},
+  {name:"The Room", does:"The hall adds its own colour to the sound before it reaches the listener.",
+   avoid:"Do not trust the empty hall. A full room behaves differently from the one you heard at sound check."},
+  {name:"Feedback Loop", does:"The microphone hears the speaker, the speaker plays it louder, and round it goes until one note rings or howls.",
+   avoid:"Do not reach for the equaliser first. Turn the channel down a little, then move the microphone closer to the mouth.", link:["feedback","Read about Feedback"]}
+];
+const INTRO = {name:"From Voice to Listener", does:"Follow one voice through the system. Each stage can only work with what the stage before hands over.",
+  avoid:"A problem made early cannot be fixed later, so get the first stages right."};
+
+/* ---------- The drawings. Each sits in a box from -50 to 50, with the cable at 0. Light comes from the top right. ---------- */
+const tile = inner => `<rect x="-46" y="-46" width="92" height="92" rx="16" fill="var(--purple)" stroke="var(--purple-700)" stroke-width="2"/>${inner}`;
+const L = "var(--purple-lightest)", D = "var(--purple-dark)", P7 = "var(--purple-700)", C = "var(--cream)";
+const polar = (r,deg) => { const a=(deg-90)*Math.PI/180; return [r*Math.cos(a), r*Math.sin(a)].map(v=>v.toFixed(2)).join(" "); };
+
+function bust(x,y,s,fill,shade){   // head and shoulders from a circle and a rounded block
+  return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-34 46V40A24 24 0 0 1 -10 16H10A24 24 0 0 1 34 40V46Z" fill="${fill}"/><path d="M-34 46V40A24 24 0 0 1 -10 16H-6A24 24 0 0 0 -22 40V46Z" fill="${shade}"/><circle cx="0" cy="-12" r="21" fill="${fill}"/><path d="M-6 -32.1A21 21 0 0 0 -6 8.1A27 27 0 0 1 -6 -32.1Z" fill="${shade}"/></g>`;
+}
+const ART = {
+  voice: v => bust(-4,0,1,"var(--mid)",P7)
+    + (v ? "" : `<ellipse cx="9" cy="-3" rx="4" ry="6" fill="${D}"/>`)
+    + (v ? `<ellipse cx="-4" cy="-3" rx="6" ry="5" fill="${D}"/>` : ""),
+  mic: v => { let m=""; for(let k=-20;k<=20;k+=6.6) m+=`<path d="M${k-32} -24L${k-14} 24M${k-14} -24L${k-32} 24" stroke="${P7}" stroke-width="1.4"/>`;
+    return `<g ${v?'transform="rotate(90)"':''}><path d="M-10 -14L43 -8V8L-10 14Z" fill="var(--mid)" stroke-linejoin="round"/><path d="M-10 3L43 2V8L-10 14Z" fill="${P7}"/><rect x="10" y="-6" width="14" height="6" rx="3" fill="${D}"/><rect x="43" y="-6" width="7" height="12" rx="2" fill="${L}"/>
+    <clipPath id="gr"><circle cx="-28" cy="0" r="21"/></clipPath><circle cx="-28" cy="0" r="21" fill="${L}"/><g clip-path="url(#gr)">${m}<rect x="-32" y="-24" width="4" height="48" fill="${P7}"/></g><circle cx="-28" cy="0" r="21" fill="none" stroke="${L}" stroke-width="2.5"/><rect x="-13" y="-16" width="7" height="32" rx="2" fill="var(--emerald-light)"/></g>`; },
+  gain: () => { let t=""; const at=45; for(let d=-135;d<=135;d+=27) t+=`<path d="M${polar(33,d)}L${polar(39,d)}" stroke="${d<=at?L:P7}" stroke-width="3.5" stroke-linecap="round"/>`;
+    return tile(`<g transform="translate(0 3)">${t}<circle r="26" fill="${D}"/><circle r="22" fill="var(--mid)"/><path d="M${polar(22,-150)}A22 22 0 0 0 ${polar(22,120)}A26 26 0 0 1 ${polar(22,-150)}Z" fill="${P7}" opacity=".55"/><path d="M${polar(7,at)}L${polar(19,at)}" stroke="${C}" stroke-width="5" stroke-linecap="round"/></g>`); },
+  hpf: () => tile(`<path d="M-34 30C-22 28 -20 -16 -2 -16H34V30Z" fill="var(--mid)" opacity=".5"/><path d="M-34 30H34" stroke="${P7}" stroke-width="2.5" stroke-linecap="round"/><path d="M-34 30C-22 28 -20 -16 -2 -16H34" fill="none" stroke="${L}" stroke-width="5" stroke-linecap="round"/><circle cx="-6" cy="-15.5" r="6" fill="${C}"/>`),
+  eq: () => { const f=x=>-19*Math.exp(-((x-15)**2)/110)+17*Math.exp(-((x+15)**2)/110); let p=""; for(let x=-34;x<=34;x++) p+=(p?"L":"M")+x+" "+f(x).toFixed(2);
+    return tile(`<path d="${p}L34 0L-34 0Z" fill="var(--mid)" opacity=".5"/><path d="M-34 0H34" stroke="${P7}" stroke-width="2.5" stroke-linecap="round"/><path d="${p}" fill="none" stroke="${L}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-15" cy="17" r="6" fill="${C}"/><circle cx="15" cy="-19" r="6" fill="${C}"/>`); },
+  comp: () => tile(`<path d="M-32 32L0 0L32 -12V32Z" fill="var(--mid)" opacity=".5"/><path d="M0 0L30 -30" stroke="var(--mid)" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/><path d="M-32 32H32" stroke="${P7}" stroke-width="2.5" stroke-linecap="round"/><path d="M-32 32L0 0L32 -12" fill="none" stroke="${L}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle r="6" fill="${C}"/>`),
+  fader: () => { let t=""; for(let y=-32;y<=32;y+=8) { const w=y===-8?12:7; t+=`<path d="M-${18+w} ${y}H-18M18 ${y}H${18+w}" stroke="${y===-8?L:P7}" stroke-width="2.5" stroke-linecap="round"/>`; }
+    return tile(`${t}<rect x="-3.5" y="-36" width="7" height="72" rx="3.5" fill="${D}"/><rect x="-13" y="-9" width="26" height="26" rx="5" fill="var(--mid)"/><path d="M-13 9H13V12A5 5 0 0 1 8 17H-8A5 5 0 0 1 -13 12Z" fill="${P7}"/><path d="M-9 4H9" stroke="${C}" stroke-width="4" stroke-linecap="round"/>`); },
+  mix: () => { let t=""; [[-30,-6],[-14,8],[2,-14],[18,4],[32,16]].forEach(([x,y],i)=>{ const m=i===0; t+=`<rect x="${x-2}" y="-34" width="4" height="68" rx="2" fill="${D}"/><rect x="${x-(m?8:6)}" y="${y-7}" width="${m?16:12}" height="14" rx="3.5" fill="${m?C:"var(--mid)"}"/><path d="M${x-(m?5:3)} ${y}H${x+(m?5:3)}" stroke="${m?"var(--purple)":D}" stroke-width="2.5" stroke-linecap="round"/>`; });
+    return tile(t); },
+  speaker: () => `<rect x="-34" y="-48" width="68" height="96" rx="9" fill="var(--purple)" stroke="${P7}" stroke-width="2"/><path d="M-22 -39H22L15 -19H-15Z" fill="${D}" stroke="var(--mid)" stroke-width="2.5" stroke-linejoin="round"/><rect x="-7" y="-33" width="14" height="8" rx="2" fill="var(--mid)"/>
+    <circle cy="15" r="27" fill="var(--mid)"/><circle cy="15" r="23" fill="${D}"/><circle cy="15" r="18" fill="${P7}"/><path d="M${12.7} ${2.3}A18 18 0 0 1 ${12.7} ${27.7}L0 15Z" fill="var(--mid)" opacity=".55"/><circle cy="15" r="8" fill="${L}"/>`,
+  room: () => `<clipPath id="rm"><rect x="-48" y="-44" width="96" height="88" rx="10"/></clipPath><g clip-path="url(#rm)"><rect x="-48" y="-44" width="96" height="88" fill="var(--purple)"/><path d="M-48 -44L-20 -20V12L-48 44Z" fill="${P7}"/><path d="M48 -44L20 -20V12L48 44Z" fill="var(--purple)"/><path d="M-48 -44H48L20 -20H-20Z" fill="${D}"/><path d="M-48 44L-20 12H20L48 44Z" fill="${D}"/><rect x="-20" y="-20" width="40" height="32" fill="var(--mid)"/><path d="M-48 -44L-20 -20M48 -44L20 -20M-48 44L-20 12M48 44L20 12" stroke="var(--mid)" stroke-width="1.5"/>
+    ${bust(-30,32,.42,L,"var(--mid)")}${bust(30,32,.42,L,"var(--mid)")}${bust(0,28,.58,C,L)}</g><rect x="-48" y="-44" width="96" height="88" rx="10" fill="none" stroke="var(--mid)" stroke-width="2.5"/>`
+};
+const ORDER = ["voice","mic","gain","hpf","eq","comp","fader","mix","speaker","room"];
+// how far each drawing reaches from its centre, to where the cable meets it (in, out)
+const REACH = [[0,24],[49,50],[46,46],[46,46],[46,46],[46,46],[46,46],[46,46],[34,34],[48,0]];
+const REACH_V = [[0,46],[49,50],[46,46],[46,46],[46,46],[46,46],[46,46],[46,46],[48,48],[44,0]];
+
+/* ---------- The signal. Every stage does to the wave what the real one does. x is a distance along the path in px. ---------- */
+const TAU=Math.PI*2, PEAKS=[1,.5,.78,.42];
+const env = x => { const u=x/40, i=Math.floor(u); return .05+PEAKS[((i%4)+4)%4]*Math.sin(Math.PI*(u-i))**2; };
+const rumble = x => .3*Math.sin(TAU*x/76);
+const squash = (e,t=.36,r=4) => e>t ? t+(e-t)/r : e;
+const other = x => .2+.12*Math.sin(TAU*x/57);
+const voiceWave = (e,x,h) => e*(.72*Math.sin(TAU*x/11)+h*Math.sin(TAU*x/5.2));
+// [wave, middle of the wave, half height of the wave] at each output
+const OUT = [
+  x=>[.8*voiceWave(env(x),x,.34), 0, .75*env(x)],
+  x=>[.15*(voiceWave(env(x),x,.34)+rumble(x)), .15*rumble(x), .15*env(x)],
+  x=>[.76*(voiceWave(env(x),x,.34)+rumble(x)), .76*rumble(x), .76*env(x)],
+  x=>[.88*voiceWave(env(x),x,.34), 0, .85*env(x)],
+  x=>[1.2*voiceWave(env(x),x,.02), 0, .88*env(x)],
+  x=>[1.2*voiceWave(squash(env(x)),x,.02), 0, .88*squash(env(x))],
+  x=>[.8*voiceWave(squash(env(x)),x,.02), 0, .58*squash(env(x))],
+  x=>{ const e=squash(env(x)), o=other(x); return [.8*voiceWave(e,x,.02)+.7*o*Math.sin(TAU*x/17)+.45*o*Math.sin(TAU*x/6.3), 0, .55*e+.8*o]; },
+  x=>{ const a=OUT[7](x); return [a[0]*1.4,0,a[2]*1.4]; },
+  x=>{ const a=OUT[8](x), b=OUT[8](x-14), c=OUT[8](x-31); return [.5*a[0]+.3*b[0]+.2*c[0],0,.5*a[2]+.25*b[2]+.15*c[2]]; }
+];
+const isAir = i => i===0 || i>=8;
+
+/* ---------- Layout ---------- */
+const stage=document.getElementById("stage"), readout=document.getElementById("readout"), ghost=document.getElementById("ghost"), playBtn=document.getElementById("play");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const card=document.createElement("div"); card.id="card"; card.className="readout"; card.hidden=true; card.setAttribute("aria-live","polite");
+let W=0, cells=[], segs=[], selected=-1, playing=!still, clock=still?52:0, last=0;
+
+function line(ax,ay,bx,by){ return {len:Math.hypot(bx-ax,by-ay), at(s){ const k=s/this.len; return [ax+(bx-ax)*k, ay+(by-ay)*k, -(by-ay)/this.len, (bx-ax)/this.len]; }}; }
+function arc(cx,cy,r,a0,a1){ return {bend:true,len:Math.abs(a1-a0)*r, at(s){ const a=a0+(a1-a0)*s/this.len, d=Math.sign(a1-a0); return [cx+r*Math.cos(a), cy+r*Math.sin(a), -Math.cos(a)*d, -Math.sin(a)*d]; }}; }
+function chain(parts){ const len=parts.reduce((t,p)=>t+p.len,0); return {len, soft:s=>{ let q=0, d=1e9; for(const p of parts){ if(p.bend) d=Math.min(d, s<q?q-s:s>q+p.len?s-q-p.len:0); q+=p.len; } return .22+.78*Math.min(1,d/26); }, at(s){ for(const p of parts){ if(s<=p.len) return p.at(s); s-=p.len; } const p=parts[parts.length-1]; return p.at(p.len); }}; }
+
+function build(){
+  W=stage.clientWidth;
+  const wide=W>=560; cells=[]; segs=[];
+  let H, zone, loop, S;               // S is the scale of a drawing
+  if(wide){
+    const big=W>900, padL=big?8:4, padR=big?46:32, cw=(W-padL-padR)/5, ca=big?cw:cw+7, cb=(W-padL-padR-ca*2)/3, size=W>900?104:74; S=size/100;
+    const top=40, y1=top+size/2, name=size/2+24, scopeY=size/2+36, scopeH=W>900?62:52;
+    const rowGap=W>900?62:58, y2=y1+scopeY+scopeH+rowGap+size/2;
+    H=Math.round(y2+scopeY+scopeH+18);
+    for(let i=0;i<10;i++){ const row=i<5?0:1, col=row?9-i:i, cc=col<2?ca:cb, x=padL+(col<2?ca*(col+.5):ca*2+cb*(col-1.5)), y=row?y2:y1, hw=Math.max(cc-6,i===3?122:i===8?128:0), sw=Math.min(cc-18,190);
+      cells.push({x,y,size,name:[x,y+name,"middle"],num:[x-(i===8?34*S+6:size/2+4),y-size/2+8,"end"],scope:[x-sw/2,y+scopeY,sw,scopeH],hit:[x-hw/2,y-size/2-10,hw,size/2+scopeY+scopeH+18]}); }
+    for(let i=0;i<9;i++){ const a=cells[i], b=cells[i+1], ra=REACH[i][1]*S-1, rb=REACH[i+1][0]*S-1;
+      if(i===4){ const r=16, xr=W-padR+(W>900?16:8); segs.push(chain([line(a.x+ra,y1,xr-r,y1),arc(xr-r,y1+r,r,-Math.PI/2,0),line(xr,y1+r,xr,y2-r),arc(xr-r,y2-r,r,0,Math.PI/2),line(xr-r,y2,b.x+rb,y2)])); }
+      else segs.push(i<4 ? line(a.x+ra,y1,b.x-rb,y1) : line(a.x-ra,y2,b.x+rb,y2)); }
+    zone={x:padL+ca*2+(big?0:4),y:8,h:H-16}; zone.w=W-8-zone.x;
+    // the loop leaves the front of the speaker, runs up between the columns and meets the microphone's grille
+    const gx=padL+ca, m=cells[1], s=cells[8], sx=s.x-34*S-3, gy=y2-rowGap-size/2+rowGap/2+1, mx=m.x-34*S, my=m.y+21*S+7;
+    const from=s.y-32*S, r=Math.min(20,sx-gx);
+    loop={d1:`M${sx} ${from}H${gx+r}Q${gx} ${from} ${gx} ${from-r}V${gy+17}`, d2:`M${gx} ${gy-17}V${my+26}Q${gx} ${my+6} ${mx-8} ${my+3}`, tip:[mx,my,-18],label:[gx,gy+5]};
+  } else {
+    const row=83, size=57, x=62, y0=48, tx=112, sw=W-tx-18; S=size/100; H=y0+row*9+48;
+    for(let i=0;i<10;i++){ const y=y0+row*i+(i>1?34:0)+(i>7?10:0);
+      cells.push({x,y,size,name:[tx,y-19,"start"],scope:[tx,y-10,sw,40],hit:[x-size/2-9,y-row/2+2,W-(x-size/2-9)-10,row-4]}); }
+    H+=44;
+    for(let i=0;i<9;i++){ const a=cells[i], b=cells[i+1]; segs.push(line(x,a.y+REACH_V[i][1]*S-1,x,b.y-REACH_V[i+1][0]*S+1)); }
+    zone={x:26,y:cells[2].y-row/2-29,w:W-32,h:row*6+32};
+    const m=cells[1], s=cells[8], gx=13, r=12, my=m.y-20*S, from=s.y-6;
+    loop={d1:`M${x-34*S-4} ${from}H${gx+r}Q${gx} ${from} ${gx} ${from-r}V${(my+from)/2+62}`, d2:`M${gx} ${(my+from)/2-62}V${my+r}Q${gx} ${my} ${gx+r} ${my}H${x-21*S-12}`, tip:[x-21*S-4,my,0], label:[gx+5,(my+from)/2,-90]};
+  }
+  const v=!wide;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group" aria-label="The path of a sound from the voice to the listener in ten stages, with a feedback loop from the speaker back to the microphone">`;
+  s+=`<rect class="zone" x="${zone.x}" y="${zone.y}" width="${zone.w}" height="${zone.h}" rx="10"/>`;
+  if(wide) s+=`<text class="zone-name" x="${zone.x+zone.w/2}" y="${cells[5].y-cells[5].size/2-(W>900?28:26)}" text-anchor="middle">These Six Are Set at the Desk</text>`;
+  else s+=`<text class="zone-name" x="112" y="${zone.y+23}">Set at the Desk</text>`;
+  segs.forEach((g,i)=>{ s+=`<path class="wave ${isAir(i)?"air":"wire"}" data-seg="${i}"/>`; });
+  cells.forEach((c,i)=>{ const [sx,sy,sw,sh]=c.scope;
+    s+=`<g class="cell" data-i="${i}" tabindex="0" role="button" aria-pressed="false" aria-label="${i+1}. ${STAGES[i].name}">
+      <rect class="hit" x="${c.hit[0]}" y="${c.hit[1]}" width="${c.hit[2]}" height="${c.hit[3]}" rx="10"/>
+      <g transform="translate(${c.x} ${c.y}) scale(${S})">${ART[ORDER[i]](v)}</g>
+      ${wide?`<text class="num" x="${c.num[0]}" y="${c.num[1]}" text-anchor="end">${i+1}</text>`:""}
+      <text class="name" x="${c.name[0]}" y="${c.name[1]}" text-anchor="${c.name[2]}">${wide?"":`<tspan class="num">${i+1}</tspan>&#160;&#160;`}${STAGES[i].name}</text>
+      <clipPath id="sc${i}"><rect x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="8"/></clipPath>
+      <rect class="scope" x="${sx}" y="${sy}" width="${sw}" height="${sh}" rx="8"/>
+      <g clip-path="url(#sc${i})"><path class="scope-mid" d="M${sx} ${sy+sh/2}h${sw}"/><path class="before" data-before="${i}"/><path class="wave ${isAir(i)?"air":"wire"}" data-scope="${i}" style="stroke-width:1.75"/></g>
+      <rect class="mark" x="${c.hit[0]+1}" y="${c.hit[1]+1}" width="${c.hit[2]-2}" height="${c.hit[3]-2}" rx="10"/>
+      <rect class="ring" x="${c.hit[0]-2}" y="${c.hit[1]-2}" width="${c.hit[2]+4}" height="${c.hit[3]+4}" rx="12"/></g>`; });
+  const lw=108, rot=loop.label[2]?` transform="rotate(${loop.label[2]} ${loop.label[0]} ${loop.label[1]})"`:"";
+  s+=`<g class="cell loop" data-i="${LOOP}" tabindex="0" role="button" aria-pressed="false" aria-label="Feedback loop">
+      <path class="wide" d="${loop.d1}"/><path class="wide" d="${loop.d2}"/>
+      <path class="dash" d="${loop.d1}"/><path class="dash" d="${loop.d2}"/>
+      <path d="M-8 -6L0 0L-8 6" transform="translate(${loop.tip[0]} ${loop.tip[1]}) rotate(${loop.tip[2]})"/>
+      <g${rot}><rect class="hit" x="${loop.label[0]-lw/2-4}" y="${loop.label[1]-24}" width="${lw+8}" height="38"/>
+      <text class="name" x="${loop.label[0]}" y="${loop.label[1]}" text-anchor="middle">Feedback Loop</text>
+      <rect class="ring" x="${loop.label[0]-lw/2-4}" y="${loop.label[1]-19}" width="${lw+8}" height="27" rx="8"/></g></g>`;
+  stage.innerHTML=s+"</svg>";
+  stage.querySelectorAll(".cell").forEach(g=>{ const i=+g.dataset.i;
+    g.addEventListener("pointerenter",e=>{ if(e.pointerType==="mouse") select(i); });
+    g.addEventListener("click",()=>select(W<560&&selected===i&&!card.hidden&&wasOpen===i?-1:i));
+    g.addEventListener("pointerdown",()=>{ wasOpen=selected; });
+    g.addEventListener("focus",()=>{ if(g.matches(":focus-visible")) select(i); });
+    g.addEventListener("keydown",e=>{ const k=e.key;
+      if(k==="Enter"||k===" "){ e.preventDefault(); select(i); }
+      if(k==="ArrowRight"||k==="ArrowDown"||k==="ArrowLeft"||k==="ArrowUp"){ e.preventDefault(); const n=(i+(k==="ArrowRight"||k==="ArrowDown"?1:10))%11; stage.querySelector(`[data-i="${n}"]`).focus(); }
+      if(k==="Escape") select(-1); });
+  });
+  hold(); select(selected); draw();
+}
+
+/* ---------- Drawing the waves ---------- */
+function draw(){
+  const amp=W>900?20:W>=560?15:12; let D=0;
+  segs.forEach((g,i)=>{ let d=""; const f=OUT[i];
+    for(let s=0;s<=g.len;s+=.8){ const [x,y,nx,ny]=g.at(s), k=Math.max(-1.1,Math.min(1.1,f(D+s-clock)[0]))*amp*(g.soft?g.soft(s):1); d+=(d?"L":"M")+(x+nx*k).toFixed(1)+" "+(y+ny*k).toFixed(1); }
+    stage.querySelector(`[data-seg="${i}"]`).setAttribute("d",d); D+=g.len+60; });
+  const flow = i => W>=560 && i>4 ? -1 : 1;     // the second row runs from right to left
+  cells.forEach((c,i)=>{ const [x0,y0,w,h]=c.scope, mid=y0+h/2, a=h/2-4, dir=flow(i); let d="", up="", dn="";
+    for(let x=0;x<=w;x+=.8){ const u=dir*x-clock; d+=(d?"L":"M")+(x0+x).toFixed(1)+" "+(mid-OUT[i](u)[0]*a).toFixed(1); }
+    if(i) for(let x=0;x<=w;x+=2){ const o=OUT[i-1](dir*x-clock), t=Math.max(o[2],.03); up+=(up?"L":"M")+(x0+x).toFixed(1)+" "+(mid-(o[1]+t)*a).toFixed(1); dn="L"+(x0+x).toFixed(1)+" "+(mid-(o[1]-t)*a).toFixed(1)+dn; }
+    stage.querySelector(`[data-scope="${i}"]`).setAttribute("d",d);
+    stage.querySelector(`[data-before="${i}"]`).setAttribute("d",i?up+dn+"Z":""); });
+  stage.querySelectorAll(".dash").forEach(p=>p.style.strokeDashoffset=-(clock%15));
+}
+function frame(t){ if(!playing) return; const dt=Math.min(50,t-last||16); last=t; clock+=dt*.032; draw(); requestAnimationFrame(frame); }
+function setPlay(on){ playing=on; playBtn.textContent=on?"Pause":"Play"; playBtn.setAttribute("aria-label",on?"Pause the moving signal":"Play the moving signal"); if(on){ last=performance.now(); requestAnimationFrame(frame); } }
+playBtn.addEventListener("click",()=>setPlay(!playing));
+
+/* ---------- Readout ---------- */
+function html(o){ const l=o.link&&LINKS[o.link[0]]!=="#"?`<a class="next" href="${LINKS[o.link[0]]}" target="_blank" rel="noopener">${o.link[1]}</a>`:"";
+  return `<h3>${o.name}</h3><p>${o.does}</p><p>${o===INTRO?"":"<strong>One mistake to avoid.</strong> "}${o.avoid}</p>${l}`; }
+let shown=null, wasOpen=-1;
+function select(i){ selected=i; stage.querySelectorAll(".cell").forEach(g=>{ const on=+g.dataset.i===i; g.classList.toggle("is-on",on); g.setAttribute("aria-pressed",on); });
+  const o=i<0?INTRO:STAGES[i]; 
+  const phone=W<560, base=phone?INTRO:o;
+  if(base!==shown){ shown=base; readout.innerHTML=html(base); }
+  card.hidden=!phone||i<0;
+  if(!card.hidden){ card.innerHTML=html(o)+`<button class="btn" type="button">Close</button>`; stage.append(card);
+    card.querySelector("button").addEventListener("click",()=>select(-1));
+    const c=i===LOOP?cells[4]:cells[i], top=c.hit[1]-10-card.offsetHeight, below=c.hit[1]+c.hit[3]+10;
+    card.style.top=(below+card.offsetHeight<stage.clientHeight-8?below:Math.max(8,top))+"px"; } }
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ ghost.style.width=readout.offsetWidth+"px"; let m=0; (W<560?[INTRO]:[INTRO,...STAGES]).forEach(o=>{ ghost.innerHTML=html(o); m=Math.max(m,ghost.offsetHeight); }); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build(); setPlay(playing);
+document.fonts.ready.then(()=>hold());
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Block Standard for The Codex Living Diagrams
+
+Every HTML file in this folder is one interactive diagram. Each is embedded in a Notion page of The Codex sample through an embed block (an iframe). Juan Frost reads The Codex in Notion dark mode on a Mac, a Windows PC and an iPhone. He has very high attention to detail. One row at the wrong height or a slightly different purple bothers him. The quality bar is the work of Bartosz Ciechanowski (ciechanow.ski): the drawing is physically right, it answers at once when touched, and it teaches one idea.
+
+## Rules
+
+1. One idea for each block. The reader changes one or two things and sees the effect at once.
+2. Link `shared.css` and use its classes and variables. Do not edit `shared.css`. Put anything extra in a `<style>` tag in your own file, and use only the variables from `shared.css` for colour, type, space and motion. No other colours.
+3. Fonts load as in the other blocks of this repository: Google Fonts, Alegreya 500 and 700, Nunito 400 and 700.
+4. Structure of every file, in this order: `<section class="block">`, a `.block-head` with `.block-title` (title case, "&" in place of "and") and a `.block-hint` (one short sentence that says what to do, such as "Drag the microphone."), the `.stage`, the `.controls`, the `.readout` (says in plain words what the drawing shows now, and changes as the reader acts), and a `.source` line.
+5. Text. British spelling. Sentence case in sentences, title case in titles and labels. No colon or semicolon inside a sentence, no em dash, no emoji. Smallest text is 15 px. Numbers with units and a space, such as 6 dB and 250 Hz.
+6. Colour use. Purple leads (`--accent` for titles, purple fills for the main shapes), emerald supports, gold is a highlight only (the one thing the reader should look at, and the slider thumb). `--error` only for a real fault state such as feedback.
+7. Size. The block must look right from 340 px wide (iPhone) to 1 100 px wide, with no scroll bar inside it at the height you state. Report the height in px that the Notion embed needs at 340, 700 and 1 100 px wide.
+8. Input. Mouse, touch and keyboard all work. Every control can be reached with Tab and has a visible focus ring. Touch targets are at least 40 px. Dragging on the stage must not scroll the page.
+9. Motion. Calm and short (120, 200 or 300 ms for transitions). Nothing moves by itself for more than five seconds without a pause control. With the reduced motion setting on, show the finished state and start nothing by itself.
+10. Links to other articles. Each file has one `const LINKS = {...}` object at the top of its script, with a key for each article it leads to and "#" as the value for now. Links open with `target="_blank" rel="noopener"`. A link whose value is "#" is not drawn. The addresses are filled in after the Notion pages exist.
+11. Facts. Every number and every claim shown comes from a named source. Write them in `Facts & Sources.md` in this folder under a heading with your file name, as the claim, the source file or web address, and a short exact quote. If a fact has no source, leave it out of the block.
+12. No build step. Plain HTML, CSS and JavaScript in one file each. No external scripts, except files placed in `vendor/` inside this folder.
+13. Check your work by eye. Render each file with the pre-installed Playwright (`require('playwright')`, `chromium.launch()`), dark colour scheme, at 340, 700 and 1 100 px wide, and look at the screenshots. Exercise the controls in the script and look again. Fix what looks wrong, such as text that overlaps, clipped labels, uneven spacing or a muddy drawing. Save final screenshots at device scale factor 2 in `/mnt/project-files/living-codex-sample/Screenshots/` named "<Block Title> - 700 px - 2026 - 12 - 22.png" and the same for 340 px.
