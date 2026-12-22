@@ -49,6 +49,9 @@ body{font-family:var(--body);font-size:15px;line-height:25px;color:var(--text);p
 .block-head{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);flex-wrap:wrap;margin-bottom:var(--s3);}
 .block-title{font-family:var(--display);font-weight:500;font-size:22px;line-height:30px;margin:0;color:var(--accent);}
 .block-hint{font-size:15px;line-height:25px;color:var(--text-muted);margin:0;}
+/* What to do with the diagram, in one or two sentences. It sits under the drawing and above the read-out and controls,
+   so the instruction travels with the diagram and the page round it needs none. */
+.block-guide{font-size:15px;line-height:25px;color:var(--text);margin:var(--s3) 0 0;}
 
 /* The drawing area */
 .stage{position:relative;width:100%;border-radius:var(--r-sm);background:var(--page);overflow:hidden;touch-action:none;}

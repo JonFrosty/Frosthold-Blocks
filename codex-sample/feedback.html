@@ -79,9 +79,9 @@
 <section class="block" aria-labelledby="t">
   <div class="block-head">
     <h2 class="block-title" id="t">How Much Room Before Feedback</h2>
-    <p class="block-hint">Drag the microphone.</p>
   </div>
   <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the microphone closer, change the open microphones, and watch the margin.</p>
   <div class="meter" id="meterbox">
     <div class="meter-l"><div class="meter-cap">Margin Before Feedback</div><div class="meter-num" id="num"></div></div>
     <div id="meter"></div>
@@ -98,7 +98,7 @@
     </fieldset>
   </div>
   <div class="readout" aria-live="polite"><h3 id="r-h"></h3><p id="r-1"></p><p id="r-2"></p><div class="links" id="links"></div></div>
-  <p class="source">Rules from the Church Live Sound Mixing skill. The 6&nbsp;dB start is an example, and the loudspeaker is not to scale.</p>
+  <p class="source">From the Church Live Sound Mixing skill. The 6&nbsp;dB start is an example. Not to scale.</p>
 </section>
 <script>
 // Addresses of the Codex articles this block leads to. "#" means not made yet, and the link is not drawn.
@@ -131,8 +131,8 @@ const HEAD = `<path class="h-top-fill" fill-rule="evenodd" d="M-2.1,329.7C-2.4,3
 function arc(cx,cy,r,mid,half){const a=mid-half,b=mid+half;return `M${f1(cx+r*Math.cos(a))},${f1(cy+r*Math.sin(a))}A${f1(r)},${f1(r)} 0 0 1 ${f1(cx+r*Math.cos(b))},${f1(cy+r*Math.sin(b))}`;}
 
 function layout(){
-  const W = $('stage').clientWidth, small = W<480, mid = !small && W<800;
-  const H = small?325:mid?300:400, s = small?3.2:mid?6:9.4;           // s is px for each real centimetre
+  const W = $('stage').clientWidth, small = W<480, mid = !small && W<1000;
+  const H = small?325:mid?300:380, s = small?3.2:mid?6:9.4;           // s is px for each real centimetre
   const mx = small?77:mid?142:236, my = small?184:mid?148:206;          // where the lips are
   const floor = H-(small?38:44), sw = small?42:mid?64:92, sh = sw*1.55;
   const sx = W-(small?32:mid?92:150), sy = small?66:mid?78:104;            // centre of the loudspeaker
