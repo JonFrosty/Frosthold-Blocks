@@ -52,18 +52,25 @@
   .t-eq{fill:url(#hatch);stroke:var(--accent);stroke-width:1.5;}
   .readout h3{font-variant-numeric:lining-nums;} .readout p+p{margin-top:var(--s1);}
   .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
-  #dist{width:200px;} #distv{min-width:56px;}
+  /* controls. Three groups in the order the sound travels, and the slider takes the spare width */
+  .controls{display:grid;grid-template-columns:1fr auto auto;}
+  #dist{flex:1;width:0;min-width:0;height:42px;} #distv{min-width:56px;text-align:right;}
   .btn-row .btn{min-width:44px;}
-  /* In Notion's 704 px the controls share one line, each with its label above, so the block stays under 900 px */
-  @media (min-width:620px) and (max-width:899px){
-    .controls{display:grid;grid-template-columns:1fr auto auto;align-items:end;gap:0 var(--s5);}
-    #c-dist{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s2);} #distv{grid-area:1/2;text-align:right;}
-    #dist{grid-area:2/1/3/3;width:100%;height:42px;}
-    #c-mics{display:grid;gap:var(--s1);}
+  @media (min-width:620px){ #reset{width:100%;} }
+  @media (min-width:880px){ #rl{display:none;} }
+  /* In Notion's 704 px each control has its label above, so the three groups share one row */
+  @media (min-width:620px) and (max-width:879px){
+    .control{display:grid;gap:var(--s1) var(--s2);}
+    #c-dist{grid-template-columns:1fr auto;} #distv{grid-area:1/2;} #dist{grid-area:2/1/3/3;width:100%;}
+  }
+  /* The article links share the heading's line, which wins back the height the group outlines need */
+  @media (min-width:680px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
   }
   @media (max-width:619px){
     .meter{grid-template-columns:1fr;} .meter-l{width:auto;display:flex;align-items:baseline;justify-content:space-between;}
-    .meter-num{font-size:32px;line-height:40px;} .controls{gap:var(--s2);} #c-mics{display:contents;} #ml{width:100%;} #mics{gap:var(--s1);} #c-dist{width:100%;flex-wrap:nowrap;} #dist{flex:1;width:0;min-width:0;}
+    .meter-num{font-size:32px;line-height:40px;} .controls{grid-template-columns:1fr;} #c-mics{flex-wrap:wrap;gap:var(--s1) var(--s2);} #ml,#mics{width:100%;} #mics .btn{flex:1;} #c-reset{justify-content:space-between;}
   }
   @media (prefers-color-scheme: light){ .btn.is-on{color:var(--page);} }
 </style>
@@ -79,10 +86,16 @@
     <div class="meter-l"><div class="meter-cap">Margin Before Feedback</div><div class="meter-num" id="num"></div></div>
     <div id="meter"></div>
   </div>
-  <div class="controls">
-    <div class="control" id="c-dist"><label for="dist">Distance</label><input type="range" id="dist" min="0" step="1"><span class="value" id="distv"></span></div>
-    <div class="control" id="c-mics"><span class="label" id="ml">Open Microphones</span><div class="btn-row" role="group" aria-labelledby="ml" id="mics"></div></div>
-    <button class="btn" id="reset" type="button">Reset</button>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Microphone</legend>
+      <div class="control" id="c-dist"><label for="dist">Distance</label><input type="range" id="dist" min="0" step="1"><span class="value" id="distv"></span></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Desk</legend>
+      <div class="control" id="c-mics"><span class="label" id="ml">Open Microphones</span><div class="btn-row" role="group" aria-labelledby="ml" id="mics"></div></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <div class="control" id="c-reset"><span class="label" id="rl">Start Again</span><button class="btn" id="reset" type="button">Reset</button></div>
+    </fieldset>
   </div>
   <div class="readout" aria-live="polite"><h3 id="r-h"></h3><p id="r-1"></p><p id="r-2"></p><div class="links" id="links"></div></div>
   <p class="source">Rules from the Church Live Sound Mixing skill. The 6&nbsp;dB start is an example, and the loudspeaker is not to scale.</p>

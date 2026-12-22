@@ -101,3 +101,10 @@ a.next:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-ra
   .btn.is-on{color:#F6F1E7;}
   .value{color:#845B15;}
 }
+
+/* Control groups. Add .control-groups to .controls, and put each group in a <fieldset class="control-group">
+   with a <legend class="control-group-title">. The name sits in the outline, so 10 px of the name is above the line.
+   The outlines are 15 px apart both ways, and the words and controls sit 15 px inside the outline. */
+.control-groups{align-items:stretch;gap:var(--s1) var(--s3);margin-top:var(--s1);}
+.control-group{min-width:0;margin:0;padding:var(--s1) var(--s3) var(--s3);border:1px solid var(--border-subtle);border-radius:var(--r-sm);}
+.control-group-title{margin-left:calc(-1*var(--s1));padding:0 var(--s1);font-weight:700;font-size:15px;line-height:20px;color:var(--accent);white-space:nowrap;}
