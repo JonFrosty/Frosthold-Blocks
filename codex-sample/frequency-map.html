@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Frequency Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  .stage{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:crosshair;}  /* sideways drags move the line, the page still scrolls up and down */
+  .stage svg{height:auto;pointer-events:none;position:relative;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);}
+  .grid{stroke:var(--surface-raised);stroke-width:1;} .grid.minor{opacity:.45;} .axis{stroke:var(--text-muted);stroke-width:1.5;}
+  .rowline{stroke:var(--surface);stroke-width:1;}
+  .zone{transition:opacity var(--t-mid) var(--ease);opacity:0;} .zone.on{opacity:1;}
+  .zone .col{fill:var(--emerald);opacity:.2;} .zone .chip{fill:var(--emerald);}
+  .zone text{fill:var(--text);font-weight:700;paint-order:stroke;stroke:var(--page);stroke-width:4px;stroke-linejoin:round;}
+  .zone.here .col{opacity:.34;} .zone.here .chip{fill:var(--emerald-light);}
+  .row{transition:opacity var(--t-mid) var(--ease);}
+  .row .thread{stroke:var(--purple-700);stroke-width:2;stroke-linecap:round;}
+  .row .spot{fill:var(--accent);stroke:var(--page);stroke-width:1.5;} .row .spot.live{fill:var(--purple-lightest);}
+  .fight{fill:var(--purple-lightest);}
+  .picking .row{opacity:.28;} .picking .row.sel,.picking .row.foe{opacity:1;}
+  .picking .row.foe .spot{fill:var(--purple-700);} 
+  .cur{stroke:var(--gold-light);stroke-width:2.5;} .dot{fill:var(--gold-light);stroke:var(--page);stroke-width:2;}
+  .flag{fill:var(--gold-light);} svg text.flag-t{fill:var(--purple-dark);font-weight:700;}
+  #plot{position:absolute;border-radius:var(--r-sm);outline:none;} #plot:focus-visible{box-shadow:inset 0 0 0 2px var(--focus);}
+  .src{position:absolute;left:0;height:40px;padding:0 var(--s2);border:0;background:none;font-family:var(--body);font-weight:700;font-size:15px;line-height:20px;color:var(--text);text-align:left;cursor:pointer;white-space:nowrap;border-radius:var(--r-sm);transition:color var(--t-fast) var(--ease),opacity var(--t-mid) var(--ease);}
+  .src:hover{color:var(--link);} .src:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;}
+  .src[aria-pressed=true] span{background:var(--accent);color:var(--purple-dark);} .src span{display:inline-block;padding:2px 8px;margin-left:-3px;border-radius:var(--r-sm);}
+  .picking .src{color:var(--text-muted);} .picking .src.foe{color:var(--text);}
+  .compact .src{line-height:20px;padding:0 5px;display:flex;align-items:flex-start;} .compact .src span{padding:0 5px;text-shadow:0 0 3px var(--page),0 0 3px var(--page);} .compact .src[aria-pressed=true] span{text-shadow:none;}
+  #freq{width:200px;} #fv{min-width:64px;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;border-color:transparent;}
+  .readout h3{font-variant-numeric:lining-nums;} .readout p+p{margin-top:var(--s1);} .readout b{font-weight:700;}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  #c-zones{width:100%;align-items:flex-start;} #c-zones .label{padding-top:var(--s2);}
+  @media (max-width:619px){ .controls{gap:var(--s2);} #c-freq{width:100%;} #fl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);} #freq{flex:1;width:0;min-width:0;} #c-zones{flex-wrap:wrap;} #c-zones .label{width:100%;padding:0;} #zones{gap:var(--s1);} #zones .btn{padding:var(--s2);} }
+  @media (prefers-color-scheme: light){ .btn.is-on,.src[aria-pressed=true] span{color:var(--page);} }
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">The Frequency Map</h2>
+    <p class="block-hint">Drag across the map, or pick a source.</p>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="controls">
+    <div class="control" id="c-freq"><label for="freq" id="fl">Frequency</label><input type="range" id="freq" min="0" max="180" step="1"><span class="value" id="fv"></span><button class="btn" id="hear" type="button">Hear It</button></div>
+    <div class="control" id="c-zones"><span class="label" id="zl">Zones</span><div class="btn-row" id="zones" role="group" aria-labelledby="zl"></div></div>
+  </div>
+  <div class="readout" id="readout" aria-live="polite"></div>
+  <p class="source">From the Church Live Sound Mixing skill, EQ &amp; Frequency Map and Starting Points by Source. Edges overlap and vary by voice and instrument.</p>
+</section>
+<script>
+// Addresses of the Codex articles this block leads to. "#" means not made yet, and the link is not drawn.
+const LINKS = { eq:"#", feedback:"#", compressor:"#", signalPath:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #gain=abc123;feedback=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+const LINK_NAMES = { eq:"EQ", feedback:"Feedback", compressor:"The Compressor", signalPath:"The Signal Path" };
+
+// id, button, full name, from Hz, to Hz, what it does, what to do
+const ZONES = [
+ ["sub","Sub","Sub",20,60,"Too much is rumble, felt more than heard.","Raise the high-pass filter, except on kick and bass guitar."],
+ ["bass","Bass","Bass",60,250,"Too much sounds boomy, too little sounds thin.","Raise the high-pass filter, or cut wide around 100 to 250 Hz."],
+ ["mud","Mud","Mud",200,500,"Too much blurs words and notes.","Cut wide by 2 to 4 dB, often on the instruments and not the voice."],
+ ["box","Boxiness","Boxiness",350,600,"Too much sounds like cardboard.","Make a narrower cut of 3 to 6 dB."],
+ ["honk","Honk","Honk",800,1500,"Too much sounds nasal, like a phone.","Make a narrow cut of 2 to 4 dB."],
+ ["cons","Consonants","Speech Consonants",1500,4000,"This is where words become clear.","If they are unclear, cut guitars, keys and pads here by 2 to 4 dB."],
+ ["pres","Presence","Presence",2000,6000,"Too much sounds harsh, too little sounds distant.","Make a narrow cut of 2 to 4 dB if it is harsh."],
+ ["sib","Sibilance","Sibilance",5000,10000,"Too much makes \u201cs\u201d and \u201ct\u201d spit.","Sweep to find it, then make a narrow cut."],
+ ["air","Air","Air",10000,20000,"Too much sounds hissy, too little sounds lifeless.","If it is lifeless, lift a high shelf gently."]
+];
+// Each source, with the areas the skill names for it. A single figure is drawn as a dot
+const SOURCES = [
+ ["keys","Keys",27.5,5000,[["left hand",60,250],["clutter",200,500],["warmth",400,1000],["presence",2000,4000]]],
+ ["bass","Bass Guitar",31,2500,[["low end",31,250],["growl",600,1000],["snap",2500]]],
+ ["kick","Kick",50,5000,[["thump",50,80],["boxiness",300,500],["beater",5000]]],
+ ["ac","Acoustic Guitar",82,5000,[["boom",120,300],["quack",700,900],["presence",2000,5000]]],
+ ["voice","Voice",85,8000,[["fundamentals",85,250],["vowels",350,2000],["consonants",1500,4000],["sibilance",5000,8000]]],
+ ["el","Electric Guitar",82,6000,[["mud",250,450],["harshness",2000,3150],["fizz",4000,6000]]],
+ ["pads","Pads",200,4000,[["body",200,500],["upper range",1000,4000]]],
+ ["cym","Cymbals",2500,12000,[["harshness",2500,4000],["highs",5000,12000]]]
+];
+// Where each source competes with the others, and the sentence that says so
+const FIGHTS = {
+ voice:[[["ac",1500,5000],["el",1500,5000],["keys",1500,5000],["cym",1500,5000],["cym",5000,12000],["ac",200,500],["el",200,500],["keys",200,500],["pads",200,500]],"competes with guitars, keys and cymbals from 1.5 to 5 kHz, and with guitars, keys and pads from 200 to 500 Hz. Cut the instrument there rather than boost the voice. Loud cymbals also hide it above about 5 kHz."],
+ keys:[[["bass",60,250],["ac",200,500],["el",200,500],["voice",400,1000],["voice",2000,4000]],"compete with bass guitar in the low end, with guitars from 200 to 500 Hz, and with the voice from 400 Hz to 1 kHz and from 2 to 4 kHz. Cut the keys, not the voice."],
+ bass:[[["kick",40,250],["keys",60,250],["ac",100,250],["el",100,250]],"competes with the kick from 40 to 250 Hz, with guitars from 100 to 250 Hz and with the left hand of the keys. Decide whether kick or bass owns the lowest octave."],
+ kick:[[["bass",40,250]],"competes with bass guitar from 40 to 250 Hz. Decide which one owns the lowest octave, and keep to it."],
+ ac:[[["voice",1500,5000],["keys",200,500],["el",200,500],["keys",600,800],["el",600,800]],"competes with the voice from 1.5 to 5 kHz, and with keys and electric guitar from 200 to 500 Hz and from 600 to 800 Hz."],
+ el:[[["voice",2000,5000],["ac",200,500],["keys",200,500],["bass",100,250]],"competes with the voice from 2 to 5 kHz, with acoustic guitar and keys from 200 to 500 Hz, and with bass guitar from 100 to 250 Hz."],
+ pads:[[["voice",200,500],["voice",1000,4000],["ac",200,500],["ac",1000,4000],["el",200,500],["el",1000,4000],["keys",200,500]],"are wide and sustained, so they compete with everything. Voices and guitars share their 200 to 500 Hz and 1 to 4 kHz areas."],
+ cym:[[["voice",5000,12000],["voice",1500,4000]],"hide the voice above about 5 kHz, and compete with its consonants from 1.5 to 4 kHz. Lower them in the drum module first."]
+};
+const $=id=>document.getElementById(id), N=180;
+const hz=i=>{const f=20*10**(i/60), p=10**(Math.floor(Math.log10(f)+1e-9)-1); return Math.round(f/p)*p;};
+const say=f=>f>=1000?(+(f/1000).toFixed(2))+"\u00a0kHz":(+f.toFixed(1))+"\u00a0Hz";
+const nb=t=>t.replace(/(\d) (k?Hz|dB)/g,"$1\u00a0$2");
+const inSpot=(s,f)=>s.length===3?f>=s[1]&&f<=s[2]:Math.abs(Math.log2(f/s[1]))<=1/6;
+const zonesAt=f=>ZONES.filter(z=>f>=z[3]&&f<=z[4]).filter((z,i,a)=>!(a.length>1&&f===z[4]&&a.some(o=>o[3]===f)));
+let idx=72, pick=null, on=new Set(["mud","cons","sib"]), L=null;
+
+function layout(){
+  const W=$('stage').clientWidth, small=W<560, x0=small?14:142, x1=W-(small?22:24), rowH=40, top=34;
+  const X=f=>x0+(x1-x0)*Math.log10(f/20)/3;
+  // zone names take the first free line, worked out with every zone on, so nothing moves when one is switched
+  const ends=[]; const place=ZONES.map(z=>{const a=X(z[3]),b=X(z[4]),w=z[1].length*8.4+6,c=Math.min(W-w/2-2,Math.max(w/2+2,(a+b)/2)),l=Math.min(a,c-w/2),r=Math.max(b,c+w/2);
+    let k=0; while(ends[k]!==undefined&&ends[k]>l-3)k++; ends[k]=r; return {a,b,c,k};});
+  const rowsB=top+SOURCES.length*rowH, laneH=small?25:28, axisY=rowsB+8+ends.length*laneH, H=axisY+(small?50:32);
+  L={W,H,X,x0,x1,top,rowH,rowsB,axisY,small};
+  let g='';
+  for(let d=1;d<=4;d++) for(let m=1;m<10;m++){const f=m*10**d; if(f<20||f>20000||[1,2,5].includes(m)) continue; g+=`<path class="grid minor" d="M${X(f).toFixed(1)},${top}V${axisY}"/>`;}
+  SOURCES.forEach((s,i)=>{ if(i) g+=`<path class="rowline" d="M0,${top+i*rowH}H${W}"/>`; });
+  [20,50,100,200,500,1000,2000,5000,10000,20000].forEach((f,i)=>{const x=X(f).toFixed(1), low=small&&i%2; g+=`<path class="grid" d="M${x},${top}V${axisY}"/><path class="axis" d="M${x},${axisY}v${low?25:6}"/><text x="${x}" y="${axisY+(low?41:22)}" text-anchor="middle">${f>=1000?f/1000+' k':f}</text>`;});
+  let z='', zl=''; ZONES.forEach((q,i)=>{const p=place[i], y=axisY-(p.k+1)*laneH; z+=`<g class="zone" data-z="${q[0]}"><rect class="col" x="${p.a.toFixed(1)}" y="${top}" width="${(p.b-p.a).toFixed(1)}" height="${axisY-top}"/></g>`; zl+=`<g class="zone" data-z="${q[0]}"><rect class="chip" x="${p.a.toFixed(1)}" y="${y+laneH-8}" width="${(p.b-p.a).toFixed(1)}" height="5" rx="2.5"/><text x="${p.c.toFixed(1)}" y="${y+laneH-13}" text-anchor="middle">${q[1]}</text></g>`;});
+  let r='', b='';
+  SOURCES.forEach((s,i)=>{const y=top+i*rowH, h=small?10:14, cy=y+(small?29:20);
+    r+=`<g class="row" data-s="${s[0]}"><path class="thread" d="M${X(s[2]).toFixed(1)},${cy}H${X(s[3]).toFixed(1)}"/>`+s[4].map((p,j)=>p.length===3?`<rect class="spot" data-j="${j}" x="${X(p[1]).toFixed(1)}" y="${cy-h/2}" width="${(X(p[2])-X(p[1])).toFixed(1)}" height="${h}" rx="${h/2}"/>`:`<circle class="spot" data-j="${j}" cx="${X(p[1]).toFixed(1)}" cy="${cy}" r="${h/2}"/>`).join('')+`<g class="fights"></g></g>`;
+    b+=`<button class="src" type="button" data-s="${s[0]}" aria-pressed="false" style="top:${y}px;${small?'':'width:'+(x0-10)+'px'}"><span>${s[1]}</span></button>`;});
+  $('stage').classList.toggle('compact',small);
+  $('stage').innerHTML=`<div id="plot" tabindex="0" role="slider" aria-label="Frequency" aria-valuemin="20" aria-valuemax="20000" style="left:${x0-6}px;top:4px;width:${x1-x0+12}px;height:${axisY-2}px"></div>
+   <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${z}${g}<path class="axis" d="M${x0},${axisY}H${x1}"/>${r}<g id="cursor"></g>${zl}</svg>${b}`;
+  $('plot').onkeydown=e=>{const k={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1,PageDown:-10,PageUp:10,Home:-999,End:999}[e.key]; if(k){e.preventDefault();move(idx+k);}};
+  $('stage').querySelectorAll('.src').forEach(q=>q.onclick=()=>{ if(dragged) return; pick=pick===q.dataset.s?null:q.dataset.s; draw(); });
+  draw();
+}
+
+function draw(){
+  const f=hz(idx), {X,top,rowH,axisY,small,W}=L, here=zonesAt(f), foes=pick?FIGHTS[pick][0]:[], st=$('stage');
+  st.classList.toggle('picking',!!pick);
+  st.querySelectorAll('.zone').forEach(g=>{g.classList.toggle('on',on.has(g.dataset.z));g.classList.toggle('here',here.some(z=>z[0]===g.dataset.z));});
+  let dots='';
+  SOURCES.forEach((s,i)=>{const g=st.querySelector(`.row[data-s="${s[0]}"]`), cy=top+i*rowH+(small?29:20), h=small?10:14, mine=foes.filter(q=>q[0]===s[0]);
+    g.classList.toggle('sel',pick===s[0]); g.classList.toggle('foe',mine.length>0);
+    g.querySelectorAll('.spot').forEach(p=>p.classList.toggle('live',!pick&&inSpot(s[4][+p.dataset.j],f)));
+    g.querySelector('.fights').innerHTML=mine.map(q=>`<rect class="fight" x="${X(q[1]).toFixed(1)}" y="${cy-h/2}" width="${(X(q[2])-X(q[1])).toFixed(1)}" height="${h}" rx="${h/2}"/>`).join('');
+    const b=st.querySelector(`.src[data-s="${s[0]}"]`); b.setAttribute('aria-pressed',pick===s[0]); b.classList.toggle('foe',mine.length>0);
+    if((!pick||pick===s[0]||mine.length)&&s[4].some(p=>inSpot(p,f))) dots+=`<circle class="dot" cx="${X(f).toFixed(1)}" cy="${cy}" r="${small?5:6}"/>`;});
+  const x=X(f), t=say(f), w=t.length*8.2+16, fx=Math.min(W-w/2-4,Math.max(w/2+4,x));
+  $('cursor').innerHTML=`<path class="cur" d="M${x.toFixed(1)},28V${axisY}"/>${dots}<rect class="flag" x="${(fx-w/2).toFixed(1)}" y="4" width="${w}" height="25" rx="8"/><text class="flag-t" x="${fx.toFixed(1)}" y="21.5" text-anchor="middle">${t}</text>`;
+  $('plot').setAttribute('aria-valuenow',f); $('plot').setAttribute('aria-valuetext',t+', '+(here.map(z=>z[2]).join(' and ')||'between zones'));
+  $('freq').value=idx; $('freq').setAttribute('aria-valuetext',t); $('fv').textContent=t;
+  $('hear').disabled=f>12000||f<40;
+  $('zones').querySelectorAll('.btn').forEach(b=>{const q=on.has(b.dataset.z);b.classList.toggle('is-on',q);b.setAttribute('aria-pressed',q);});
+  $('readout').innerHTML=words(f,here,pick);
+}
+function words(f,here,pick){
+  const name=here.map(z=>z[2]).join(' & ')||'Between Zones';
+  const live=SOURCES.map(s=>[s[1],s[4].filter(p=>inSpot(p,f)).map(p=>p[0])]).filter(s=>s[1].length);
+  const zs=here.length?here.map(z=>`<p>${here.length>1?`<b>${z[2]}</b> `:''}${z[5]} ${z[6]}</p>`).join(''):'<p>The map names no problem zone here.</p>';
+  const links=Object.keys(LINKS).filter(k=>LINKS[k]!=='#').map(k=>`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${LINK_NAMES[k]}</a>`).join('');
+  return nb(`<h3>${say(f)}, ${name}</h3>${zs}${pick?`<p><b>${SOURCES.find(s=>s[0]===pick)[1]}</b> ${FIGHTS[pick][1]}</p>`:`<p><b>Sounding Here</b> ${live.length?live.map(s=>`${s[0]} (${s[1].join(' and ')})`).join(', ')+'.':'None of these sources.'}</p>`}`)+(links?`<div class="links">${links}</div>`:'');
+}
+// keep the readout one height while the line moves, so the page never jumps. It is measured with the longest text for every step
+function hold(){ const box=$('readout'), c=box.cloneNode(); c.removeAttribute('id'); c.style.cssText=`position:absolute;visibility:hidden;min-height:0;width:${box.offsetWidth}px`; box.after(c); let h=0;
+  const seen=new Set(); for(let i=0;i<=N;i++) for(const p of [null,...Object.keys(FIGHTS)]){ const f=hz(i), t=words(f,zonesAt(f),p); const k=t.replace(/<h3>[^,]*/,''); if(seen.has(k)) continue; seen.add(k); c.innerHTML=t; h=Math.max(h,c.offsetHeight); }
+  c.remove(); box.style.minHeight=h+'px'; }
+
+const move=i=>{ i=Math.max(0,Math.min(N,Math.round(i))); if(i!==idx){ idx=i; draw(); } };
+// The line follows the mouse. A click holds it until the mouse comes back, so the way down to Hear It does not move it. A finger drags it
+let down=null, dragged=false, held=false; const S=$('stage');
+const at=e=>{ const x=e.clientX-S.getBoundingClientRect().left; return x<L.x0-8?null:(x-L.x0)/(L.x1-L.x0)*N; };
+S.addEventListener('pointerenter',()=>{ held=false; });
+S.addEventListener('pointerdown',e=>{ down=e.clientX; dragged=false; if(!e.target.closest('.src')){ const i=at(e); if(i!==null) move(i); } });
+S.addEventListener('pointermove',e=>{ if(down!==null&&!dragged&&Math.abs(e.clientX-down)>6){ dragged=true; S.setPointerCapture(e.pointerId); }
+  if(down===null?(e.pointerType==='mouse'&&!held):dragged){ const i=at(e); if(i!==null) move(i); } });
+S.addEventListener('pointerup',e=>{ down=null; if(e.pointerType==='mouse'&&!e.target.closest('.src')) held=true; });
+S.addEventListener('pointercancel',()=>{ down=null; });
+$('freq').oninput=e=>move(+e.target.value);
+$('zones').innerHTML=ZONES.map(z=>`<button class="btn" type="button" data-z="${z[0]}">${z[1]}</button>`).join('');
+$('zones').onclick=e=>{ const z=e.target.dataset.z; if(z){ on.has(z)?on.delete(z):on.add(z); draw(); } };
+
+// One quiet second of a pure tone, only when the button is pressed
+let ac=null, playing=false;
+$('hear').onclick=()=>{ if(playing) return; ac=ac||new (window.AudioContext||window.webkitAudioContext)(); ac.resume();
+  const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+.02; o.type='sine'; o.frequency.value=hz(idx);
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.05,t+.05); g.gain.setValueAtTime(.05,t+.9); g.gain.linearRampToValueAtTime(0,t+1);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t+1.02); playing=true; $('hear').classList.add('is-on');
+  o.onended=()=>{ playing=false; $('hear').classList.remove('is-on'); }; };
+
+let lastW=0; const relayout=()=>{ const w=S.clientWidth; if(w&&w!==lastW){ lastW=w; layout(); hold(); } };
+relayout(); new ResizeObserver(relayout).observe(S); document.fonts&&document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

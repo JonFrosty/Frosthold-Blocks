@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a Compressor Does</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --cut:var(--emerald-light); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --cut:var(--emerald); } .btn.is-on{color:var(--surface);} .slide .value{color:var(--text);} }
+  /* A finger may scroll the page from the drawing, except on the two gold handles and along the voice. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  svg .now{font-weight:700;fill:var(--text);}
+  .plot{fill:var(--surface);}
+  .grid{stroke:var(--text-muted);stroke-opacity:.16;stroke-width:1;}
+  .one{stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round;fill:none;}
+  .curve,.after{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;}
+  .after{stroke-width:2.5;}
+  .under{fill:var(--accent);fill-opacity:.16;}
+  .before{fill:none;stroke:var(--text-muted);stroke-opacity:.75;stroke-width:1.5;stroke-linejoin:round;}
+  .taken{fill:var(--cut);fill-opacity:.6;}
+  .th{stroke:var(--hi);stroke-width:2;stroke-dasharray:7 6;fill:none;}
+  .guide{stroke:var(--text);stroke-opacity:.45;stroke-width:1;fill:none;}
+  .dot{fill:var(--text);stroke:var(--surface);stroke-width:2;}
+  .slot{fill:var(--surface);} .bar{fill:var(--cut);}
+  .live{stroke:var(--cut);stroke-width:3;stroke-linecap:round;fill:none;}
+  .handle{cursor:ns-resize;touch-action:none;}
+  .handle.x{cursor:ew-resize;}
+  .handle .grab{fill:transparent;}
+  .handle .knob{fill:var(--hi);stroke:var(--surface);stroke-width:2;transition:r var(--t-fast) var(--ease);}
+  .handle:hover .knob,.handle.is-held .knob{r:11px;}
+  .scrub{fill:transparent;cursor:crosshair;}
+  .sliders{display:grid;grid-template-columns:1fr;gap:var(--s1) var(--s5);width:100%;}
+  @media (min-width:620px){ .sliders{grid-template-columns:repeat(3,1fr);} }
+  .slide{display:grid;grid-template-columns:1fr auto;align-items:center;}
+  .slide label{font-weight:700;line-height:20px;}
+  .slide .value{text-align:right;}
+  .slide input{grid-column:1/-1;width:100%;height:40px;}
+  .slide input:focus-visible{outline-offset:-4px;}
+  .readout h3{font-variant-numeric:lining-nums;}
+  .controls{justify-content:space-between;}
+  #play{min-width:90px;margin-left:auto;}
+  .btn-row{width:100%;}
+  .btn[aria-pressed=false]{background:var(--surface-raised);}
+  .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">What a Compressor Does</h2>
+    <p class="block-hint">Drag the gold threshold.</p>
+  </div>
+  <div class="stage" id="stage"></div>
+  <div class="controls">
+    <div class="sliders">
+      <div class="slide"><label for="th">Threshold</label><output class="value" id="thv" for="th"></output><input type="range" id="th" min="-12" max="10" step="1"></div>
+      <div class="slide"><label for="ra">Ratio</label><output class="value" id="rav" for="ra"></output><input type="range" id="ra" min="1" max="10" step="0.5"></div>
+      <div class="slide"><label for="mk">Make-Up Gain</label><output class="value" id="mkv" for="mk"></output><input type="range" id="mk" min="0" max="10" step="1"></div>
+    </div>
+    <div class="btn-row" role="group" aria-label="Ready-made settings and playback">
+      <button class="btn" type="button" data-p="live">Live Vocal</button>
+      <button class="btn" type="button" data-p="studio">Studio Vocal</button>
+      <button class="btn" type="button" data-p="off">No Compression</button>
+      <button class="btn" id="play" type="button">Pause</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Live Sound Mixing skill, Compression, Gates & Limiters. The voice is a made-up example and 0 dB is meter 0 on the desk.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { feedback:"#", gain:"#", decibel:"#", signalPath:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #gain=abc123;feedback=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+
+const LO=-20, HI=20, GR=20;                           // both drawings run from -20 to +20 dB, the meter from 0 to 20
+// Live is 4 to 1 with 3 to 6 dB off the loud phrases. Studio is 8 to 1 with 8 to 12 dB off the peaks.
+// The skill sets the threshold by the gain reduction meter, so each threshold is the one that gives that reading on this voice.
+const PRESETS={ live:{th:0,ra:4,mk:0}, studio:{th:-5,ra:8,mk:0}, off:{th:0,ra:1,mk:0} };
+const S={...PRESETS.live};
+const over = x => Math.max(0, x-S.th);
+const out  = x => (x>S.th ? S.th+(x-S.th)/S.ra : x) + S.mk;      // the whole of a compressor, in one line
+const cut  = x => over(x)-over(x)/S.ra;                          // dB taken off
+
+/* A voice as a level over time. Each word is [start, end, peak dB]. Three loud phrases reach 4, 6 and 8 dB. */
+const WORDS=[[.01,.105,-6],[.085,.175,-2],[.205,.265,-4],[.245,.375,6],[.41,.485,-7],[.465,.545,-1],[.57,.63,-4],[.61,.755,8],[.79,.85,-5],[.83,.945,4],[.925,.985,-7]];
+const PEAK=8, N=480;
+const level = t => { let p=10**(-18/10); WORDS.forEach(([a,b,d],i)=>{ if(t>a&&t<b){ const u=(t-a)/(b-a), e=Math.sin(Math.PI*Math.pow(u,.72))**.8; p=Math.max(p,10**((-18+(d+18)*e)/10)); } });
+  return 10*Math.log10(p)+.5*Math.sin(t*173)*Math.sin(t*61); };
+const raw=Array.from({length:N+1},(_,i)=>level(i/N));
+// smooth, so that one word runs into the next, then put the loudest point exactly on 8 dB
+let V=raw.map((_,i)=>{ let a=0,w=0; for(let k=-4;k<=4;k++){ const j=i+k; if(j<0||j>N) continue; const g=Math.exp(-k*k/9); a+=raw[j]*g; w+=g; } return a/w; });
+const top0=Math.max(...V); V=V.map(v=>v+(PEAK-top0)*Math.max(0,(v+18)/(top0+18)));
+const at = t => { const f=Math.max(0,Math.min(1,t))*N, i=Math.min(N-1,Math.floor(f)); return V[i]+(V[i+1]-V[i])*(f-i); };
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PEAK_T=V.indexOf(Math.max(...V))/N;
+let W=0, G, el={}, playing=!still, head=still?PEAK_T:.2, last=0, held=false;
+
+const nb="\u00A0";
+const num=(v,d=1)=>{ const r=Math.round(v*10)/10; return (r<0?"\u2212":"")+Math.abs(r).toFixed(Number.isInteger(r)?0:d); };
+const dB=v=>num(v)+nb+"dB";
+const signed=v=>(v>0?"+":"")+num(v);
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=560, big=W>900; let H, A, B, M;
+  if(wide){ const h=big?320:230, y=52, m=16; A={x:46,y,w:h,h}; const mw=24, mx=W-m-(big?56:48); M={x:mx,y,w:mw,h}; B={x:A.x+A.w+(big?40:22),y,h}; B.w=mx-(big?74:30)-B.x; H=y+h+58; }
+  else { const h=214, x=46; A={x,y:46,w:W-x-14,h}; B={x,y:46+h+104,w:W-x-14-74,h:190}; M={x:W-14-46,y:B.y,w:22,h:190}; H=B.y+190+44; }
+  G={A,B,M,wide,H};
+  const X=(v)=>A.x+(v-LO)/(HI-LO)*A.w, YA=v=>A.y+A.h-(v-LO)/(HI-LO)*A.h, YB=v=>B.y+B.h-(v-LO)/(HI-LO)*B.h, T=t=>B.x+t*B.w, YM=g=>M.y+g/GR*M.h;
+  Object.assign(G,{X,YA,YB,T,YM});
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Left, a curve of level in against level out that bends at the threshold. Right, the level of a voice over time before and after compression, with a gain reduction meter.">
+  <clipPath id="ca"><rect x="${A.x}" y="${A.y}" width="${A.w}" height="${A.h}" rx="8"/></clipPath><clipPath id="cb"><rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" rx="8"/></clipPath><clipPath id="cm"><rect x="${M.x}" y="${M.y}" width="${M.w}" height="${M.h}" rx="6"/></clipPath>
+  <rect class="plot" x="${A.x}" y="${A.y}" width="${A.w}" height="${A.h}" rx="8"/><rect class="plot" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" rx="8"/><rect class="slot" x="${M.x}" y="${M.y}" width="${M.w}" height="${M.h}" rx="6"/>`;
+  for(let v=LO;v<=HI;v+=10){ const edge=v===LO||v===HI;
+    if(!edge) s+=`<path class="grid" d="M${A.x} ${YA(v)}h${A.w}M${X(v)} ${A.y}v${A.h}M${B.x} ${YB(v)}h${B.w}"/>`;
+    s+=`<text x="${A.x-8}" y="${YA(v)+5}" text-anchor="end">${signed(v)}</text>`;
+    if(!wide) s+=`<text x="${B.x-8}" y="${YB(v)+5}" text-anchor="end">${signed(v)}</text>`;
+    s+=`<text x="${X(v)}" y="${A.y+A.h+21}" text-anchor="${v===HI?"end":v===LO?"start":"middle"}">${signed(v)}</text>`; }
+  for(let g=0;g<=GR;g+=5){ s+=`<text x="${M.x+M.w+8}" y="${YM(g)+(g===GR?0:5)}">${g}</text>`; if(g%GR) s+=`<path class="grid" d="M${M.x} ${YM(g)}h${M.w}"/>`; }
+  s+=`<text class="head" x="${A.x}" y="${A.y-20}">Level Out, dB</text><text x="${A.x+A.w/2}" y="${A.y+A.h+45}" text-anchor="middle" class="head">Level In, dB</text>
+  <text class="head" x="${B.x}" y="${B.y-20}">${wide?"The Same Voice Over Time":"Voice Over Time"}</text>
+  <text class="head" x="${W-(wide?16:14)}" y="${B.y-20}" text-anchor="end">Taken Off</text>
+  <g clip-path="url(#ca)"><path class="one" d="M${X(LO)} ${YA(LO)}L${X(HI)} ${YA(HI)}"/><path class="under" id="under"/><path class="th" id="tha"/><path class="curve" id="curve"/></g>
+  <text id="oneL" x="${X(13)-10}" y="${YA(13)-4}" text-anchor="end">1 to 1</text>
+  <g clip-path="url(#cb)"><path class="under" id="fill"/><path class="taken" id="taken"/><path class="before" id="before"/><path class="after" id="after"/><path class="th" id="thb"/></g>
+  <text class="hi" id="thl" y="${A.y+A.h-14}">Threshold</text>
+  <g clip-path="url(#cm)"><rect class="bar" id="bar" x="${M.x}" y="${M.y}" width="${M.w}" height="0"/></g>
+  ${big?`<path class="live" d="M${M.x-8} ${YM(3)}V${YM(6)}"/><text x="${M.x-17}" y="${YM(4.5)+5}" text-anchor="end">Live</text>`:""}
+  <text class="now" id="now" x="${W-(wide?16:14)}" y="${M.y+M.h+21}" text-anchor="end"></text>
+  <path class="guide" id="guide"/><circle class="dot" id="da" r="6"/><circle class="dot" id="db" r="6"/>
+  <rect class="scrub" id="scrub" x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}"/>
+  <g class="handle x" id="ha"><circle class="grab" r="22"/><circle class="knob" r="9"/></g><g class="handle" id="hb"><circle class="grab" r="22"/><circle class="knob" r="9"/></g>
+  <path class="before" d="M${B.x} ${B.y+B.h+16}h18"/><text x="${B.x+25}" y="${B.y+B.h+21}">Before</text><path class="after" d="M${B.x+84} ${B.y+B.h+16}h18"/><text x="${B.x+110}" y="${B.y+B.h+21}">After</text></svg>`;
+  stage.innerHTML=s; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  el.before.setAttribute("d",V.map((v,i)=>(i?"L":"M")+T(i/N).toFixed(1)+" "+YB(v).toFixed(1)).join(""));
+  wire(); update(false); hold();
+}
+
+/* ---------- Drawing ---------- */
+function update(words=true){
+  const {A,B,X,YA,YB,T}=G, knee=S.th+S.mk;
+  const c=`M${X(LO)} ${YA(LO+S.mk)}L${X(S.th)} ${YA(knee)}L${X(HI)} ${YA(out(HI))}`;
+  el.curve.setAttribute("d",c); el.under.setAttribute("d",c+`V${A.y+A.h}H${A.x}Z`);
+  el.tha.setAttribute("d",`M${X(S.th)} ${A.y+A.h}V${YA(knee)}`);
+  el.thb.setAttribute("d",`M${B.x} ${YB(S.th)}H${B.x+B.w}`);
+  const o=V.map(out), line=o.map((v,i)=>(i?"L":"M")+T(i/N).toFixed(1)+" "+YB(v).toFixed(1)).join("");
+  el.after.setAttribute("d",line); el.fill.setAttribute("d",line+`V${B.y+B.h}H${B.x}Z`);
+  // green is what the compressor removes, measured down from the voice before
+  let up="",dn=""; V.forEach((v,i)=>{ const x=T(i/N).toFixed(1); up+=(i?"L":"M")+x+" "+YB(v).toFixed(1); dn="L"+x+" "+YB(v-cut(v)).toFixed(1)+dn; });
+  el.taken.setAttribute("d",up+dn+"Z");
+  el.ha.setAttribute("transform",`translate(${X(S.th)} ${YA(knee)})`); el.hb.setAttribute("transform",`translate(${B.x+B.w} ${YB(S.th)})`);
+  const right=X(S.th)+86<A.x+A.w; el.thl.setAttribute("x",X(S.th)+(right?10:-10)); el.thl.setAttribute("text-anchor",right?"start":"end"); el.oneL.style.display=S.mk>1||S.th>9?"none":"";
+  $("th").value=S.th; $("ra").value=S.ra; $("mk").value=S.mk;
+  $("thv").textContent=dB(S.th); $("rav").textContent=num(S.ra)+" to 1"; $("mkv").textContent=(S.mk?"+":"")+dB(S.mk);
+  $("th").setAttribute("aria-valuetext",dB(S.th)); $("ra").setAttribute("aria-valuetext",num(S.ra)+" to 1"); $("mk").setAttribute("aria-valuetext",dB(S.mk));
+  document.querySelectorAll("[data-p]").forEach(b=>{ const p=PRESETS[b.dataset.p], on=p.th===S.th&&p.ra===S.ra&&p.mk===S.mk || (b.dataset.p==="off"&&S.ra===1&&S.mk===0); b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  move(); if(readout.innerHTML!==words_()) readout.innerHTML=words_();
+}
+function move(){
+  const {A,B,X,YA,YB,T,YM,wide,M}=G, v=at(head), y=out(v), g=cut(v), xa=X(v), ya=YA(y), xb=T(head), yb=YB(y);
+  el.da.setAttribute("cx",xa); el.da.setAttribute("cy",ya); el.db.setAttribute("cx",xb); el.db.setAttribute("cy",yb);
+  el.guide.setAttribute("d",wide?`M${xa} ${ya}L${xb} ${yb}`:"");
+  el.bar.setAttribute("height",g/GR*M.h); el.now.textContent=dB(g);
+}
+function frame(t){ if(!playing) return; const dt=Math.min(50,t-last||16); last=t; if(!held){ head=(head+dt/9000)%1; move(); } requestAnimationFrame(frame); }
+function setPlay(on){ playing=on; $("play").textContent=on?"Pause":"Play"; $("play").setAttribute("aria-label",on?"Pause the voice":"Play the voice"); if(on){ last=performance.now(); requestAnimationFrame(frame); } }
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words_(){
+  const {th,ra,mk}=S, g=PEAK>th?(PEAK-th)*(1-1/ra):0, r=Math.round(g*10)/10; let h,p;
+  if(r===0){ h="Nothing Is Taken Off"; p= ra===1 ? "At 1 to 1 the level that comes out is the level that went in. If a channel balances well like this, leave the compressor off." : "The voice never goes above the threshold, so the compressor does nothing. Turn the threshold down to start it working."; }
+  else { h=`Up to ${dB(r)} Taken Off the Loudest Phrase`;
+    p=`A peak ${dB(PEAK-th)} over the threshold is held to ${dB((PEAK-th)/ra)} over. Anything below ${dB(th)} is left alone. `;
+    p+= r<3 ? "This is lighter than the 3 to 6"+nb+"dB used for a live lead vocal." : r<=6 ? (ra<=4&&ra>=3?"This is a good place to start for a live lead vocal.":"The amount suits a live lead vocal, at a ratio of 3 to 1 or 4 to 1.") : r<8 ? "This is more than the 3 to 6"+nb+"dB used for a live lead vocal." : "This much belongs in a studio. On an open microphone it invites feedback."; }
+  const q = mk===0 ? "<p>Make-up gain is at 0"+nb+"dB, so the quiet moments are no louder and the margin before feedback is untouched.</p>" : `<p><strong>Make-up gain of ${dB(mk)} lifts the quiet moments too.</strong> It uses up about ${dB(mk)} of the margin before feedback.${mk>=6&&r>0?" If you need this much, loosen the compression instead.":""}</p>`;
+  const l=(mk>0||r>=8?link("feedback","Read about Feedback"):link("gain","Read about Gain"))+link("decibel","Read about the Decibel")+link("signalPath","See the Signal Path");
+  return `<h3>${h}</h3><p>${p}</p>${q}${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  [[0,4,0],[0,4,5],[0,4,10],[-5,8,10],[3,4,10],[0,2.5,10],[-1,4.5,10],[-12,9.5,10],[0,1,10],[9,4,10]].forEach(([th,ra,mk])=>{ Object.assign(S,{th,ra,mk}); ghost.innerHTML=words_(); m=Math.max(m,ghost.offsetHeight); });
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function drag(node,fn){ node.addEventListener("pointerdown",e=>{ e.preventDefault(); node.setPointerCapture(e.pointerId); node.classList.add("is-held"); });
+  node.addEventListener("pointermove",e=>{ if(!node.hasPointerCapture(e.pointerId)) return; const b=stage.getBoundingClientRect(); fn(e.clientX-b.left,e.clientY-b.top); });
+  ["pointerup","pointercancel"].forEach(n=>node.addEventListener(n,()=>node.classList.remove("is-held")));
+  node.addEventListener("touchstart",e=>e.preventDefault(),{passive:false}); }
+function wire(){
+  const {A,B}=G, set=v=>{ S.th=clamp(Math.round(v),-12,10); update(); };
+  drag(el.hb,(x,y)=>set(LO+(B.y+B.h-y)/B.h*(HI-LO)));
+  drag(el.ha,x=>set(LO+(x-A.x)/A.w*(HI-LO)));
+  // point at the voice to hold the dot there
+  const go=e=>{ held=true; head=clamp((e.clientX-stage.getBoundingClientRect().left-B.x)/B.w,0,.9999); move(); };
+  el.scrub.addEventListener("pointermove",go); el.scrub.addEventListener("pointerdown",go);
+  ["pointerleave","pointercancel"].forEach(n=>el.scrub.addEventListener(n,()=>held=false));
+}
+[["th","th"],["ra","ra"],["mk","mk"]].forEach(([id,k])=>$(id).addEventListener("input",e=>{ S[k]=+e.target.value; update(); }));
+document.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>{ Object.assign(S,PRESETS[b.dataset.p]); update(); }));
+$("play").addEventListener("click",()=>setPlay(!playing));
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build(); setPlay(playing);
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>
