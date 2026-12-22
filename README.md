@@ -14,3 +14,16 @@ Juan approved publishing all four designs on 17 December 2026. Figures and state
 
 - icons/ holds the 17 approved place icons (Phosphor duotone, line #B37FD2, fill #C9A7DF) as PNG and SVG. Notion page icons point at the PNG addresses.
 - covers/ is for page covers, including moving ones. Brand art only.
+
+## Brand Assets
+
+The `brand` folder holds pictures drawn from the supporting brand assets approved on 22 December 2026, sized for Frosthold's dark pages. Each is a PNG at twice its shown size with a clear ground, apart from the banner.
+
+| File | Shown Size | Use |
+| --- | --- | --- |
+| `banner-great-hall.png` | 1 258 × 164 px | Title banner on the quiet ground |
+| `divider-feature-dark.png` | 1 258 × 79 px | Feature divider, once a page |
+| `divider-standard-dark.png` | 1 258 × 34 px | Standard divider between groups |
+| `seal-brand-dark.png` | 1 258 × 128 px | Wax seal, 96 px, once a page |
+| `quill-dark.png` | 96 × 96 px | The quill alone, for the Chronicler |
+| `quill-signature-loop-dark.png` | 144 × 96 px | The quill with its loop, to sign off a story |
