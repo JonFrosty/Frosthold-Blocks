@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="159" viewBox="0 0 704 159">
+<!-- Feature divider for dark grounds. Two keylines 128 x 2 px, 16 px clear each side of one Flat scale 32 px wide, 320 px in all,
+     56 px clear above and below. The scale is the brand's own Cream file as drawn. Exported at 2x. -->
+<rect x="192" y="78.5" width="128" height="2" fill="#E7B96A"/>
+<svg x="336" y="56.043" width="32" height="46.913" viewBox="0 0 200.000 293.208"><clipPath id="page"><rect width="200.000" height="293.208"/></clipPath><g clip-path="url(#page)"><g transform="translate(0.000,0.000)"><path d="M0.000,35.701 L0.000,120.000 C0.000,193.965 40.238,258.606 100.000,293.208 C159.762,258.606 200.000,193.965 200.000,120.000 L200.000,35.701 C192.899,33.404 185.692,31.344 178.387,29.533 C153.279,23.305 127.022,20.000 100.000,20.000 C72.978,20.000 46.721,23.305 21.613,29.533 C14.308,31.344 7.101,33.404 0.000,35.701 Z" fill="#F6F1E7"/><path d="M0.000,15.701 L0.000,100.000 C0.000,173.965 40.238,238.606 100.000,273.208 C159.762,238.606 200.000,173.965 200.000,100.000 L200.000,15.701 C192.899,13.404 185.692,11.344 178.387,9.533 C153.279,3.305 127.022,0.000 100.000,0.000 C72.978,0.000 46.721,3.305 21.613,9.533 C14.308,11.344 7.101,13.404 0.000,15.701 Z" fill="#ECE4D5"/></g></g></svg>
+<rect x="384" y="78.5" width="128" height="2" fill="#E7B96A"/>
+</svg>

@@ -41,6 +41,7 @@
   .key span{display:inline-flex;align-items:center;gap:var(--s2);}
   .key svg{width:30px;height:20px;flex:none;}
   #play{min-width:90px;}
+  @media (min-width:620px) and (max-width:703px){ .key{column-gap:var(--s2);} .key span{gap:var(--s1);} }  /* the key stays on one line beside Pause */
   .readout p + p{margin-top:var(--s1);}
   #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
   .wrap{position:relative;}
@@ -57,7 +58,7 @@
     <h2 class="block-title" id="t">The Signal Path</h2>
     <p class="block-hint">Choose a stage to see what it does.</p>
   </div>
-  <div class="stage" id="stage"></div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
   <div class="controls">
     <button class="btn" id="play" type="button">Pause</button>
     <div class="key" aria-hidden="true">
@@ -80,6 +81,8 @@ const LINKS = { microphone:"#", gain:"#", eq:"#", compressor:"#", feedback:"#", 
 for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
   if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
 }
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
 
 const LOOP = 10;   // index of the feedback loop, after the ten stages
 const STAGES = [
@@ -183,20 +186,20 @@ function build(){
   if(wide){
     const big=W>900, padL=big?8:4, padR=big?46:32, cw=(W-padL-padR)/5, ca=big?cw:cw+7, cb=(W-padL-padR-ca*2)/3, size=W>900?104:74; S=size/100;
     const top=40, y1=top+size/2, name=size/2+24, scopeY=size/2+36, scopeH=W>900?62:52;
-    const rowGap=W>900?62:58, y2=y1+scopeY+scopeH+rowGap+size/2;
+    const rowGap=W>900?57:58, y2=y1+scopeY+scopeH+rowGap+size/2;
     H=Math.round(y2+scopeY+scopeH+18);
-    for(let i=0;i<10;i++){ const row=i<5?0:1, col=row?9-i:i, cc=col<2?ca:cb, x=padL+(col<2?ca*(col+.5):ca*2+cb*(col-1.5)), y=row?y2:y1, hw=Math.max(cc-6,i===3?122:i===8?128:0), sw=Math.min(cc-18,190);
-      cells.push({x,y,size,name:[x,y+name,"middle"],num:[x-(i===8?34*S+6:size/2+4),y-size/2+8,"end"],scope:[x-sw/2,y+scopeY,sw,scopeH],hit:[x-hw/2,y-size/2-10,hw,size/2+scopeY+scopeH+18]}); }
+    for(let i=0;i<10;i++){ const row=i<5?0:1, col=row?9-i:i, cc=col<2?ca:cb, x=padL+(col<2?ca*(col+.5):ca*2+cb*(col-1.5)), y=row?y2:y1, hw=Math.max(cc-6,i===3?(big?122:120):i===8?128:0), sw=Math.min(cc-18,190);
+      cells.push({x,y,size,name:[x,y+name,"middle"],num:[x-(i===8?34*S+6:size/2+(big?4:1)),y-size/2+8,"end"],scope:[x-sw/2,y+scopeY,sw,scopeH],hit:[x-hw/2,y-size/2-10,hw,size/2+scopeY+scopeH+18]}); }
     for(let i=0;i<9;i++){ const a=cells[i], b=cells[i+1], ra=REACH[i][1]*S-1, rb=REACH[i+1][0]*S-1;
       if(i===4){ const r=16, xr=W-padR+(W>900?16:8); segs.push(chain([line(a.x+ra,y1,xr-r,y1),arc(xr-r,y1+r,r,-Math.PI/2,0),line(xr,y1+r,xr,y2-r),arc(xr-r,y2-r,r,0,Math.PI/2),line(xr-r,y2,b.x+rb,y2)])); }
       else segs.push(i<4 ? line(a.x+ra,y1,b.x-rb,y1) : line(a.x-ra,y2,b.x+rb,y2)); }
-    zone={x:padL+ca*2+(big?0:4),y:8,h:H-16}; zone.w=W-8-zone.x;
+    zone={x:padL+ca*2+(big?0:5),y:8,h:H-16}; zone.w=W-8-zone.x;
     // the loop leaves the front of the speaker, runs up between the columns and meets the microphone's grille
     const gx=padL+ca, m=cells[1], s=cells[8], sx=s.x-34*S-3, gy=y2-rowGap-size/2+rowGap/2+1, mx=m.x-34*S, my=m.y+21*S+7;
     const from=s.y-32*S, r=Math.min(20,sx-gx);
     loop={d1:`M${sx} ${from}H${gx+r}Q${gx} ${from} ${gx} ${from-r}V${gy+17}`, d2:`M${gx} ${gy-17}V${my+26}Q${gx} ${my+6} ${mx-8} ${my+3}`, tip:[mx,my,-18],label:[gx,gy+5]};
   } else {
-    const row=83, size=57, x=62, y0=48, tx=112, sw=W-tx-18; S=size/100; H=y0+row*9+48;
+    const row=83, size=57, x=62, y0=48, tx=104, sw=W-tx-18; S=size/100; H=y0+row*9+48;
     for(let i=0;i<10;i++){ const y=y0+row*i+(i>1?34:0)+(i>7?10:0);
       cells.push({x,y,size,name:[tx,y-19,"start"],scope:[tx,y-10,sw,40],hit:[x-size/2-9,y-row/2+2,W-(x-size/2-9)-10,row-4]}); }
     H+=44;
@@ -208,8 +211,8 @@ function build(){
   const v=!wide;
   let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group" aria-label="The path of a sound from the voice to the listener in ten stages, with a feedback loop from the speaker back to the microphone">`;
   s+=`<rect class="zone" x="${zone.x}" y="${zone.y}" width="${zone.w}" height="${zone.h}" rx="10"/>`;
-  if(wide) s+=`<text class="zone-name" x="${zone.x+zone.w/2}" y="${cells[5].y-cells[5].size/2-(W>900?28:26)}" text-anchor="middle">These Six Are Set at the Desk</text>`;
-  else s+=`<text class="zone-name" x="112" y="${zone.y+23}">Set at the Desk</text>`;
+  if(wide) s+=`<text class="zone-name" x="${zone.x+zone.w/2}" y="${cells[5].y-cells[5].size/2-26}" text-anchor="middle">These Six Are Set at the Desk</text>`;
+  else s+=`<text class="zone-name" x="104" y="${zone.y+23}">Set at the Desk</text>`;
   segs.forEach((g,i)=>{ s+=`<path class="wave ${isAir(i)?"air":"wire"}" data-seg="${i}"/>`; });
   cells.forEach((c,i)=>{ const [sx,sy,sw,sh]=c.scope;
     s+=`<g class="cell" data-i="${i}" tabindex="0" role="button" aria-pressed="false" aria-label="${i+1}. ${STAGES[i].name}">

@@ -34,9 +34,16 @@
   .compact .src{line-height:20px;padding:0 5px;display:flex;align-items:flex-start;} .compact .src span{padding:0 5px;text-shadow:0 0 3px var(--page),0 0 3px var(--page);} .compact .src[aria-pressed=true] span{text-shadow:none;}
   #freq{width:200px;} #fv{min-width:64px;}
   .btn:disabled{opacity:.45;cursor:not-allowed;border-color:transparent;}
-  .readout h3{font-variant-numeric:lining-nums;} .readout p+p{margin-top:var(--s1);} .readout b{font-weight:700;}
+  .readout h3{font-variant-numeric:lining-nums;} .readout p+p,.zs+p{margin-top:var(--s1);} .readout b{font-weight:700;}
   .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
   #c-zones{width:100%;align-items:flex-start;} #c-zones .label{padding-top:var(--s2);}
+  /* In Notion's 704 px the frequency sits beside the zones and the gaps are 10 px, so the block stays under 900 px */
+  @media (min-width:660px) and (max-width:899px){
+    .controls{display:grid;grid-template-columns:1fr auto;gap:var(--s4);margin-top:var(--s2);} .readout,.source{margin-top:var(--s2);}
+    #c-freq{display:grid;grid-template-columns:1fr auto;grid-template-rows:42px 42px;gap:var(--s1) var(--s2);} #fv{grid-area:1/2;text-align:right;} #freq{grid-area:2/1;width:100%;min-width:0;height:40px;}
+    #zones{gap:var(--s1);width:335px;} #zones .btn{padding:var(--s2);flex:1 1 auto;} #c-zones .label{padding:0;line-height:42px;}
+    .zs p{display:inline;} .zs+p{margin-top:var(--s1);}
+  }
   @media (max-width:619px){ .controls{gap:var(--s2);} #c-freq{width:100%;} #fl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);} #freq{flex:1;width:0;min-width:0;} #c-zones{flex-wrap:wrap;} #c-zones .label{width:100%;padding:0;} #zones{gap:var(--s1);} #zones .btn{padding:var(--s2);} }
   @media (prefers-color-scheme: light){ .btn.is-on,.src[aria-pressed=true] span{color:var(--page);} }
 </style>
@@ -47,7 +54,7 @@
     <h2 class="block-title" id="t">The Frequency Map</h2>
     <p class="block-hint">Drag across the map, or pick a source.</p>
   </div>
-  <div class="stage" id="stage"></div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
   <div class="controls">
     <div class="control" id="c-freq"><label for="freq" id="fl">Frequency</label><input type="range" id="freq" min="0" max="180" step="1"><span class="value" id="fv"></span><button class="btn" id="hear" type="button">Hear It</button></div>
     <div class="control" id="c-zones"><span class="label" id="zl">Zones</span><div class="btn-row" id="zones" role="group" aria-labelledby="zl"></div></div>
@@ -63,6 +70,8 @@ const LINKS = { eq:"#", feedback:"#", compressor:"#", signalPath:"#" };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
   if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
 }
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
 const LINK_NAMES = { eq:"EQ", feedback:"Feedback", compressor:"The Compressor", signalPath:"The Signal Path" };
 
 // id, button, full name, from Hz, to Hz, what it does, what to do
@@ -108,12 +117,12 @@ const zonesAt=f=>ZONES.filter(z=>f>=z[3]&&f<=z[4]).filter((z,i,a)=>!(a.length>1&
 let idx=72, pick=null, on=new Set(["mud","cons","sib"]), L=null;
 
 function layout(){
-  const W=$('stage').clientWidth, small=W<560, x0=small?14:142, x1=W-(small?22:24), rowH=40, top=34;
+  const W=$('stage').clientWidth, small=W<560, mid=!small&&W<820, x0=small?14:142, x1=W-(small?22:24), rowH=mid?28:40, top=34;
   const X=f=>x0+(x1-x0)*Math.log10(f/20)/3;
   // zone names take the first free line, worked out with every zone on, so nothing moves when one is switched
   const ends=[]; const place=ZONES.map(z=>{const a=X(z[3]),b=X(z[4]),w=z[1].length*8.4+6,c=Math.min(W-w/2-2,Math.max(w/2+2,(a+b)/2)),l=Math.min(a,c-w/2),r=Math.max(b,c+w/2);
     let k=0; while(ends[k]!==undefined&&ends[k]>l-3)k++; ends[k]=r; return {a,b,c,k};});
-  const rowsB=top+SOURCES.length*rowH, laneH=small?25:28, axisY=rowsB+8+ends.length*laneH, H=axisY+(small?50:32);
+  const rowsB=top+SOURCES.length*rowH, laneH=25, axisY=rowsB+(small?8:mid?-1:3)+ends.length*laneH, H=axisY+(small?50:27);
   L={W,H,X,x0,x1,top,rowH,rowsB,axisY,small};
   let g='';
   for(let d=1;d<=4;d++) for(let m=1;m<10;m++){const f=m*10**d; if(f<20||f>20000||[1,2,5].includes(m)) continue; g+=`<path class="grid minor" d="M${X(f).toFixed(1)},${top}V${axisY}"/>`;}
@@ -121,9 +130,9 @@ function layout(){
   [20,50,100,200,500,1000,2000,5000,10000,20000].forEach((f,i)=>{const x=X(f).toFixed(1), low=small&&i%2; g+=`<path class="grid" d="M${x},${top}V${axisY}"/><path class="axis" d="M${x},${axisY}v${low?25:6}"/><text x="${x}" y="${axisY+(low?41:22)}" text-anchor="middle">${f>=1000?f/1000+' k':f}</text>`;});
   let z='', zl=''; ZONES.forEach((q,i)=>{const p=place[i], y=axisY-(p.k+1)*laneH; z+=`<g class="zone" data-z="${q[0]}"><rect class="col" x="${p.a.toFixed(1)}" y="${top}" width="${(p.b-p.a).toFixed(1)}" height="${axisY-top}"/></g>`; zl+=`<g class="zone" data-z="${q[0]}"><rect class="chip" x="${p.a.toFixed(1)}" y="${y+laneH-8}" width="${(p.b-p.a).toFixed(1)}" height="5" rx="2.5"/><text x="${p.c.toFixed(1)}" y="${y+laneH-13}" text-anchor="middle">${q[1]}</text></g>`;});
   let r='', b='';
-  SOURCES.forEach((s,i)=>{const y=top+i*rowH, h=small?10:14, cy=y+(small?29:20);
+  SOURCES.forEach((s,i)=>{const y=top+i*rowH, h=small?10:14, cy=y+(small?29:rowH/2);
     r+=`<g class="row" data-s="${s[0]}"><path class="thread" d="M${X(s[2]).toFixed(1)},${cy}H${X(s[3]).toFixed(1)}"/>`+s[4].map((p,j)=>p.length===3?`<rect class="spot" data-j="${j}" x="${X(p[1]).toFixed(1)}" y="${cy-h/2}" width="${(X(p[2])-X(p[1])).toFixed(1)}" height="${h}" rx="${h/2}"/>`:`<circle class="spot" data-j="${j}" cx="${X(p[1]).toFixed(1)}" cy="${cy}" r="${h/2}"/>`).join('')+`<g class="fights"></g></g>`;
-    b+=`<button class="src" type="button" data-s="${s[0]}" aria-pressed="false" style="top:${y}px;${small?'':'width:'+(x0-10)+'px'}"><span>${s[1]}</span></button>`;});
+    b+=`<button class="src" type="button" data-s="${s[0]}" aria-pressed="false" style="top:${y}px;height:${rowH}px;${small?'':'width:'+(x0-10)+'px'}"><span>${s[1]}</span></button>`;});
   $('stage').classList.toggle('compact',small);
   $('stage').innerHTML=`<div id="plot" tabindex="0" role="slider" aria-label="Frequency" aria-valuemin="20" aria-valuemax="20000" style="left:${x0-6}px;top:4px;width:${x1-x0+12}px;height:${axisY-2}px"></div>
    <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${z}${g}<path class="axis" d="M${x0},${axisY}H${x1}"/>${r}<g id="cursor"></g>${zl}</svg>${b}`;
@@ -137,7 +146,7 @@ function draw(){
   st.classList.toggle('picking',!!pick);
   st.querySelectorAll('.zone').forEach(g=>{g.classList.toggle('on',on.has(g.dataset.z));g.classList.toggle('here',here.some(z=>z[0]===g.dataset.z));});
   let dots='';
-  SOURCES.forEach((s,i)=>{const g=st.querySelector(`.row[data-s="${s[0]}"]`), cy=top+i*rowH+(small?29:20), h=small?10:14, mine=foes.filter(q=>q[0]===s[0]);
+  SOURCES.forEach((s,i)=>{const g=st.querySelector(`.row[data-s="${s[0]}"]`), cy=top+i*rowH+(small?29:rowH/2), h=small?10:14, mine=foes.filter(q=>q[0]===s[0]);
     g.classList.toggle('sel',pick===s[0]); g.classList.toggle('foe',mine.length>0);
     g.querySelectorAll('.spot').forEach(p=>p.classList.toggle('live',!pick&&inSpot(s[4][+p.dataset.j],f)));
     g.querySelector('.fights').innerHTML=mine.map(q=>`<rect class="fight" x="${X(q[1]).toFixed(1)}" y="${cy-h/2}" width="${(X(q[2])-X(q[1])).toFixed(1)}" height="${h}" rx="${h/2}"/>`).join('');
@@ -154,9 +163,9 @@ function draw(){
 function words(f,here,pick){
   const name=here.map(z=>z[2]).join(' & ')||'Between Zones';
   const live=SOURCES.map(s=>[s[1],s[4].filter(p=>inSpot(p,f)).map(p=>p[0])]).filter(s=>s[1].length);
-  const zs=here.length?here.map(z=>`<p>${here.length>1?`<b>${z[2]}</b> `:''}${z[5]} ${z[6]}</p>`).join(''):'<p>The map names no problem zone here.</p>';
+  const zs=here.length?here.map(z=>`<p>${here.length>1?`<b>${z[2]}</b> `:''}${z[5]} ${z[6]}</p>`).join(' '):'<p>The map names no problem zone here.</p>';
   const links=Object.keys(LINKS).filter(k=>LINKS[k]!=='#').map(k=>`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${LINK_NAMES[k]}</a>`).join('');
-  return nb(`<h3>${say(f)}, ${name}</h3>${zs}${pick?`<p><b>${SOURCES.find(s=>s[0]===pick)[1]}</b> ${FIGHTS[pick][1]}</p>`:`<p><b>Sounding Here</b> ${live.length?live.map(s=>`${s[0]} (${s[1].join(' and ')})`).join(', ')+'.':'None of these sources.'}</p>`}`)+(links?`<div class="links">${links}</div>`:'');
+  return nb(`<h3>${say(f)}, ${name}</h3><div class="zs">${zs}</div>${pick?`<p><b>${SOURCES.find(s=>s[0]===pick)[1]}</b> ${FIGHTS[pick][1]}</p>`:`<p><b>Sounding Here</b> ${live.length?live.map(s=>`${s[0]} (${s[1].join(' and ')})`).join(', ')+'.':'None of these sources.'}</p>`}`)+(links?`<div class="links">${links}</div>`:'');
 }
 // keep the readout one height while the line moves, so the page never jumps. It is measured with the longest text for every step
 function hold(){ const box=$('readout'), c=box.cloneNode(); c.removeAttribute('id'); c.style.cssText=`position:absolute;visibility:hidden;min-height:0;width:${box.offsetWidth}px`; box.after(c); let h=0;

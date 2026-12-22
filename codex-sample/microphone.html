@@ -10,8 +10,8 @@
 <link rel="stylesheet" href="shared.css">
 <style>
   .stage{height:480px;}
-  @media (min-width:620px){.stage{height:400px;}}
-  @media (min-width:900px){.stage{height:500px;}}
+  @media (min-width:620px){.stage{height:385px;}}
+  @media (min-width:900px){.stage{height:495px;}}
   .stage canvas{cursor:grab;outline:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
   .stage canvas.is-over{cursor:pointer;}
   .stage canvas.is-drag{cursor:grabbing;}
@@ -31,6 +31,13 @@
   .explode{flex:1 1 240px;min-width:0;}
   .explode input{flex:1 1 auto;min-width:100px;height:40px;}
   .explode .value{min-width:50px;text-align:right;}
+  /* In Notion's 704 px the slider sits beside the buttons, with its label above, so the block stays under 900 px */
+  @media (min-width:620px) and (max-width:899px){
+    .controls{flex-wrap:nowrap;}
+    .explode{display:grid;grid-template-columns:1fr auto;gap:0;min-height:0;}
+    .explode .value{grid-area:1/2;} .explode input{grid-area:2/1/3/3;width:100%;height:40px;margin:-7px 0 -11px;}
+    .modes{flex:none;flex-wrap:nowrap;}
+  }
   .parts{margin-top:var(--s3);}
   .parts .btn[aria-pressed=true]{background:var(--gold-light);color:#252027;}
   .btn.is-on{color:var(--surface);}
@@ -46,11 +53,11 @@
     <h2 class="block-title" id="title">Inside a Dynamic Microphone</h2>
     <p class="block-hint">Drag to turn it, then pull it apart.</p>
   </div>
-  <div class="stage" id="stage">
+  <div class="stage-frame"><div class="stage" id="stage">
     <canvas id="view" tabindex="0" role="img" aria-label="A handheld dynamic microphone in 3D. The arrow keys turn it, plus and minus zoom."></canvas>
     <div class="over" id="over" aria-hidden="true"><svg id="ink"></svg></div>
     <p class="still" id="still">Loading the 3D model.</p>
-  </div>
+  </div></div>
   <div class="controls">
     <div class="control explode"><label for="explode">Explode</label><input id="explode" type="range" min="0" max="100" value="0" step="1"><span class="value" id="explodeValue">0%</span></div>
     <div class="btn-row modes">
@@ -72,6 +79,8 @@ const LINKS = { feedback:"#", gain:"#", signalPath:"#", decibel:"#" };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
   if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
 }
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
 const LINK_TEXT = { feedback:"Why Feedback Happens", gain:"Setting the Gain", signalPath:"Follow the Signal Path", decibel:"What a Decibel Is" };
 
 const TEXT = {

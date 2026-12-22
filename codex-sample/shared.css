@@ -16,6 +16,7 @@
   --purple:#431A5B; --purple-dark:#290F38; --purple-lightest:#C9A7DF; --purple-700:#5A3173;
   --emerald:#0F7B53; --emerald-light:#18A06E; --emerald-lightest:#50B98A; --emerald-dark:#08452E;
   --gold:#D69729; --gold-light:#E7B96A; --gold-lightest:#F5D297; --gold-700:#C68914;
+  --keyline:var(--gold-light);   /* the line round the drawing. Gold-light on dark, gold on cream */
   --error:#D9363E;
   --border:#B3ABBA; --border-subtle:#5A3173; --focus:#F6F1E7;
   /* type */
@@ -33,6 +34,7 @@
     --page:#FFFFFF; --surface:#F6F1E7; --surface-raised:#ECE4D5;
     --text:#252027; --text-muted:#6D6374; --accent:#431A5B; --link:#08452E;
     --border:#6D6374; --border-subtle:#B3ABBA; --focus:#252027; --error:#901315;
+    --keyline:var(--gold);
   }
 }
 *{box-sizing:border-box;}
@@ -51,6 +53,12 @@ body{font-family:var(--body);font-size:15px;line-height:25px;color:var(--text);p
 /* The drawing area */
 .stage{position:relative;width:100%;border-radius:var(--r-sm);background:var(--page);overflow:hidden;touch-action:none;}
 .stage svg,.stage canvas{display:block;width:100%;height:100%;}
+
+/* The gold line round the drawing, from the approved Picture Frames decision of 22 December 2026.
+   2 px wide, 8 px clear of the stage on every side, 20 px outer corner, no shadow. One a diagram.
+   It is a plain border on a box round the stage, so it takes no pointer events from the drawing. */
+/* The line is off unless the embed address asks for it with frame=1 after the # sign. */
+.keyline .stage-frame{border:2px solid var(--keyline);border-radius:20px;padding:8px;}
 
 /* Controls row */
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3) var(--s4);margin-top:var(--s3);}
