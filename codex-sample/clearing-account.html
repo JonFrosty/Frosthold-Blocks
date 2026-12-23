@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Clearing Account Empties</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --go:var(--emerald-light); --stop:var(--error); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --go:var(--emerald); } .btn.is-on{color:var(--surface);} }
+  /* A finger may scroll the page from the drawing, except on the piece with the gold arrow. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  svg .bad{font-weight:700;fill:var(--text);}
+  .track{fill:var(--surface);}
+  .box{fill:var(--surface);stroke:var(--accent);stroke-width:2;}
+  .sold{fill:var(--accent);}
+  .piece{fill:var(--go);transition:fill var(--t-mid) var(--ease);} .left .piece{fill:var(--stop);}
+  .report{fill:var(--text-muted);}
+  .trail{fill:var(--go);fill-opacity:.16;} .tip{fill:none;stroke:var(--go);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;}
+  .slot{fill:none;stroke:var(--stop);stroke-width:1.5;stroke-dasharray:4 4;}
+  .arrow{fill:none;stroke:var(--hi);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;}
+  .arrow-bed{fill:var(--purple-dark);}
+  .grab{fill:transparent;} .next-up{cursor:grab;touch-action:none;} .next-up.is-held{cursor:grabbing;}
+  /* controls. The week has its own row in Notion's 704 px, and all three share one row on a wide screen */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .btn-row{flex-wrap:nowrap;} .btn-row .btn{flex:1 1 auto;white-space:nowrap;} #reset{width:100%;}
+  @media (max-width:619px){ .btn-row{gap:var(--s1);} .btn-row .btn{padding-left:0;padding-right:0;} }
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto;} #g-week{grid-column:1/-1;} #reset{min-width:96px;} }
+  @media (min-width:1020px){ .controls{grid-template-columns:1fr 1fr auto;} #g-week{grid-column:auto;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">How a Clearing Account Empties</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the gold arrow down or pick a step, leave an entry out, and watch the box.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group" id="g-week"><legend class="control-group-title">The Week</legend><div class="btn-row">
+      <button class="btn" type="button" data-step="1">Sales</button>
+      <button class="btn" type="button" data-step="2">Fees</button>
+      <button class="btn" type="button" data-step="3">Refund</button>
+      <button class="btn" type="button" data-step="4">Payout</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">Left Out of the Books</legend><div class="btn-row">
+      <button class="btn" type="button" data-out="0">Nothing</button>
+      <button class="btn" type="button" data-out="2">Fees</button>
+      <button class="btn" type="button" data-out="3">Refund</button>
+      <button class="btn" type="button" data-out="4">Payout</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the QuickBooks research. The amounts are an example, drawn to scale.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { companyTax:"#", shopTools:"#", storeCompliance:"#", crowdfunding:"#", shopifyApps:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #shopTools=abc123;companyTax=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+/* The example week. 1 is sales, and steps 2, 3 and 4 each take one piece out of the box.
+   Every piece keeps its own place from left to right, so it falls straight down and nothing is lost on the way. */
+const SALES=1000, FEES=50, REFUND=100, PAYOUT=SALES-FEES-REFUND;
+const PIECES={ 2:{row:"fees",a:SALES-FEES,v:FEES}, 3:{row:"refunds",a:PAYOUT,v:REFUND}, 4:{row:"bank",a:0,v:PAYOUT} };
+const FIRST={step:1,out:0}, S={...FIRST};                       // out is the step left out of the books, or 0
+const KEYS=[2,3,4];
+const gone=k=>S.step>=k, booked=k=>gone(k)&&S.out!==k;           // gone from Shopify, and gone in the books
+const sum=f=>KEYS.reduce((t,k)=>t+(f(k)?0:PIECES[k].v),0);
+const inBox=()=>sum(booked), atShopify=()=>sum(gone);
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+const nb="\u00A0", clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f1=v=>(+v).toFixed(1);
+const gbp=v=>"£"+nb+String(v).replace(/(\d)(?=(\d{3})+$)/g,"$1"+nb);
+let W=0, G, el={}, raf=0, P={2:0,3:0,4:0};                       // P is how far each piece has fallen. -1 is Sales, 0 the box, 1 its own row
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; if(W<200) return;   // not laid out yet, and the observer calls again
+  const wide=W>=460, big=W>=900, m=wide?20:14, R={}; let H,x,w,y;
+  const names={sales:"Sales",box:"Shopify Clearing",report:"Shopify\u2019s Report",fees:"Fees",refunds:"Refunds",bank:"Bank"};
+  if(wide){
+    x=m+(big?150:132); w=W-m-(big?84:72)-x; const b=big?34:30; y=m;
+    const row=(k,h,gap)=>{ R[k]={y,h}; y+=h+gap; };
+    row("sales",b,24); row("box",big?56:50,13); row("report",14,26); row("fees",b,12); row("refunds",b,12); row("bank",b,m); H=y;
+  } else {
+    x=m; w=W-2*m; y=12;
+    const row=(k,h,gap)=>{ y+=24; R[k]={y,h}; y+=h+gap; };
+    row("sales",24,10); row("box",40,6); row("report",10,14); row("fees",24,10); row("refunds",24,10); row("bank",24,16); H=y;
+  }
+  const X=v=>x+v/SALES*w; G={R,X,wide,x,w};
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" id="svg">`;
+  for(const k in R){ const r=R[k], cls=k==="box"?"box":"track", g=k==="box"?5:0;
+    s+=`<rect class="${cls}" x="${x-g}" y="${r.y-g}" width="${w+2*g}" height="${r.h+2*g}" rx="${k==="box"?10:k==="report"?4:6}"/>`; }
+  s+=`<rect class="trail" id="trail"/>`;
+  for(const k in R){ const r=R[k], ty=wide?r.y+r.h/2+5:r.y-(k==="box"?11:7), c=k==="report"?"":"head";
+    s+= wide?`<text class="${c}" x="${m}" y="${ty}">${names[k]}</text><text class="${k==="box"?"hi":c}" id="v-${k}" x="${W-m}" y="${ty}" text-anchor="end"></text>`
+            :`<text class="${c}" x="${m}" y="${ty}">${names[k]}<tspan class="${k==="box"?"hi":c}" id="v-${k}" dx="8"></tspan></text>`; }
+  s+=`<rect class="sold" x="${x}" y="${R.sales.y}" width="${w}" height="${R.sales.h}" rx="6"/><rect class="report" id="rep" x="${x}" y="${R.report.y}" height="${R.report.h}" rx="4"/>`;
+  s+=`<g id="slot"><rect class="slot" id="slot-r" rx="5"/><text class="bad" id="slot-t">Not Booked</text></g><path class="tip" id="tip"/>`;
+  for(const k of KEYS) s+=`<g id="p${k}"><rect class="piece" id="r${k}" x="${f1(X(PIECES[k].a)+1)}" width="${f1(PIECES[k].v/SALES*w-2)}" rx="${wide?5:4}"/></g>`;
+  s+=`<g class="next-up" id="next"><rect class="grab" id="grab"/><circle class="arrow-bed" id="bed"/><path class="arrow" id="arrow"/></g>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); cancelAnimationFrame(raf); KEYS.forEach(k=>P[k]=booked(k)?1:0); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function place(k,p){ const {R}=G, a=p<0?R.sales:R.box, b=p<0?R.box:R[PIECES[k].row], u=p<0?p+1:p; return {y:a.y+(b.y-a.y)*u, h:a.h+(b.h-a.h)*u}; }
+function draw(){
+  for(const k of KEYS){ const q=place(k,P[k]); el["r"+k].setAttribute("y",f1(q.y)); el["r"+k].setAttribute("height",f1(q.h)); }
+  const n=nextUp(); el.next.style.display=n?"":"none";
+  if(n){ const q=place(n,P[n]), x=G.X(PIECES[n].a+PIECES[n].v/2), y=q.y+q.h/2, hw=Math.max(22,PIECES[n].v/SALES*G.w/2), r=G.wide?8:5.5;
+    const a=G.wide?4.5:3; el.arrow.setAttribute("d",`M${f1(x-a)} ${f1(y-a/2)}L${f1(x)} ${f1(y+a/2)}L${f1(x+a)} ${f1(y-a/2)}`);
+    el.bed.setAttribute("cx",f1(x)); el.bed.setAttribute("cy",f1(y)); el.bed.setAttribute("r",r);
+    const gh=Math.max(44,q.h); el.grab.setAttribute("x",f1(x-hw)); el.grab.setAttribute("y",f1(y-gh/2)); el.grab.setAttribute("width",f1(2*hw)); el.grab.setAttribute("height",f1(gh)); }
+}
+const nextUp=()=>S.step<4&&S.out!==S.step+1?S.step+1:0;
+function update(target){
+  const {R,X,wide}=G, box=inBox(), rep=atShopify(), k=S.step;
+  el["v-sales"].textContent=gbp(SALES); el["v-box"].textContent=gbp(box); el["v-report"].textContent=gbp(rep);
+  for(const n of KEYS){ el["v-"+PIECES[n].row].textContent=gbp(booked(n)?PIECES[n].v:0); el["p"+n].classList.toggle("left",gone(n)&&S.out===n); }
+  el.rep.setAttribute("width",f1(rep/SALES*G.w));
+  // the way the last piece came
+  const from=k===1?R.sales:R.box, to=k===1?R.box:R[PIECES[k].row], a=k===1?0:PIECES[k].a, v=k===1?SALES:PIECES[k].v, on=k===1||booked(k);
+  const y0=from.y+from.h+(k===1?0:6), y1=to.y-(k===1?6:0), mx=X(a+v/2);
+  el.trail.style.display=el.tip.style.display=on?"":"none";
+  el.trail.setAttribute("x",f1(X(a)+1)); el.trail.setAttribute("width",f1(v/SALES*G.w-2)); el.trail.setAttribute("y",y0); el.trail.setAttribute("height",y1-y0);
+  el.tip.setAttribute("d",wide?`M${f1(mx-5)} ${y1-11}L${f1(mx)} ${y1-6}L${f1(mx+5)} ${y1-11}`:"");
+  // the entry that was left out
+  const o=S.out&&gone(S.out)?PIECES[S.out]:null; el.slot.style.display=o?"":"none";
+  if(o){ const r=R[o.row], x=X(o.a)+1.75, w=o.v/SALES*G.w-3.5, inside=w>120;
+    for(const [n,z] of [["x",f1(x)],["y",r.y+.75],["width",f1(w)],["height",r.h-1.5]]) el["slot-r"].setAttribute(n,z);
+    el["slot-t"].setAttribute("x",f1(inside?x+w/2:x-10)); el["slot-t"].setAttribute("y",r.y+r.h/2+5); el["slot-t"].setAttribute("text-anchor",inside?"middle":"end"); }
+  el.svg.setAttribute("aria-label",`Bars drawn to scale. Sales ${gbp(SALES)}. Shopify Clearing ${gbp(box)}. Shopify's report says it still holds ${gbp(rep)}. `+KEYS.map(n=>`${PIECES[n].row[0].toUpperCase()+PIECES[n].row.slice(1)} ${gbp(booked(n)?PIECES[n].v:0)}`).join(". ")+".");
+  document.querySelectorAll("[data-step]").forEach(b=>{ const y=+b.dataset.step===S.step; b.classList.toggle("is-on",y); b.setAttribute("aria-pressed",y); });
+  document.querySelectorAll("[data-out]").forEach(b=>{ const y=+b.dataset.out===S.out; b.classList.toggle("is-on",y); b.setAttribute("aria-pressed",y); });
+  const t=words(); if(readout.dataset.w!==t){ readout.dataset.w=t; readout.innerHTML=t; }
+  cancelAnimationFrame(raf); const goal={}; KEYS.forEach(n=>goal[n]=booked(n)?1:0);
+  if(!target||still.matches){ Object.assign(P,goal); draw(); return; }
+  const start={...P}, t0=performance.now(), T=600;
+  const go=t=>{ const u=clamp((t-t0)/T,0,1), e=u<.5?2*u*u:1-2*(1-u)*(1-u); KEYS.forEach(n=>P[n]=start[n]+(goal[n]-start[n])*e); draw(); if(u<1) raf=requestAnimationFrame(go); };
+  raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const box=inBox(), rep=atShopify(), gap=box-rep; let h,p,q,l;
+  if(gap){
+    const N={2:["the fees","Shopify kept its fees, but nobody booked them."],3:["the refund","The customer has the refund, but nobody booked it."],4:["the payout","The payout has reached the bank, but nobody booked the transfer."]}[S.out];
+    h=`${gbp(gap)} Too Much in the Box`;
+    p=`${N[1]} The box says ${gbp(box)} and Shopify\u2019s report says ${gbp(rep)}.`;
+    q=`The gap is exactly ${N[0]}. When the two differ, a refund, a fee or a payout is missing.`;
+    l=link("shopifyApps","Read about Shopify Apps");
+  } else if(S.step===1){ h=`${gbp(SALES)} Goes In`;
+    p=`The sales go in at full size, before any fee. All ${gbp(SALES)} is still with Shopify.`;
+    q="The test for VAT registration counts what customers paid, not what reached the bank."; l=link("companyTax","Read about Company Tax");
+  } else if(S.step===2){ h=`${gbp(FEES)} Comes Out as Fees`;
+    p=`Shopify takes its fees before it pays the bank. They are booked as a cost, so the sales still read ${gbp(SALES)}.`;
+    q=`The box and Shopify\u2019s report both say ${gbp(box)}.`; l=link("shopTools","Compare the Shop Plans");
+  } else if(S.step===3){ h=`${gbp(box)} is Still on its Way`;
+    p="The refund comes out on a line of its own, so that the rate of refunds can be seen.";
+    q=`The ${gbp(box)} left over is not a mistake. Shopify\u2019s report agrees, so it is money in transit.`; l=link("storeCompliance","Read When a Refund is Owed");
+  } else { h=`The Box is Back to ${gbp(0)}`;
+    p=`The ${gbp(PAYOUT)} payout is a transfer to the bank, not a sale. Booked as the sale, it would hide the fees and make the sales look smaller.`;
+    q="A real month end still holds a few days of sales in transit. Gamefound payouts work the same way."; l=link("crowdfunding","Read about Crowdfunding");
+  }
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const out of [0,2,3,4]) for(let s=1;s<=4;s++){ S.step=s; S.out=out; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const n=el.next; let y=0, k=0, p=0;
+  n.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); cancelAnimationFrame(raf); KEYS.forEach(i=>P[i]=booked(i)?1:0); k=nextUp(); p=P[k]; y=e.clientY; n.setPointerCapture(e.pointerId); n.classList.add("is-held"); });
+  n.addEventListener("pointermove",e=>{ if(!k||!n.hasPointerCapture(e.pointerId)) return; const d=G.R[PIECES[k].row].y-G.R.box.y; P[k]=clamp(p+(e.clientY-y)/d,0,1); draw(); });
+  // Let go more than a third of the way down and the piece is booked. Let go sooner and it returns to the box.
+  const drop=ok=>{ if(!k) return; const done=ok&&P[k]>.33; k=0; n.classList.remove("is-held"); if(done) S.step++; update(true); };
+  n.addEventListener("pointerup",()=>drop(true)); n.addEventListener("pointercancel",()=>drop(false));
+  n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+function sell(){ S.step=1; KEYS.forEach(k=>P[k]=-1); update(true); }   // the money falls from Sales into the box
+document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.step==="1") return sell(); S.step=+b.dataset.step; update(true); }));
+// Leaving an entry out moves the week on to that entry, so that its effect is seen at once.
+document.querySelectorAll("[data-out]").forEach(b=>b.addEventListener("click",()=>{ S.out=+b.dataset.out; S.step=Math.max(S.step,S.out); update(true); }));
+$("reset").addEventListener("click",()=>{ S.out=0; sell(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

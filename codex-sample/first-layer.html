@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The First Layer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --go:var(--emerald-light); --stop:var(--error); --plastic:var(--gold-light); --shade:var(--gold-700); --crest:var(--gold-lightest); --grip:var(--purple); }
+  @media (prefers-color-scheme: light){ :root{ --go:var(--emerald); --grip:var(--purple-lightest); } }
+  /* A finger may scroll the page from the drawing, except on the nozzle. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);} svg .good{font-weight:700;fill:var(--go);} svg .bad{font-weight:700;fill:var(--stop);}
+  .bed{fill:var(--text-muted);} .sheet{fill:var(--surface-raised);}
+  .plastic{fill:var(--plastic);}
+  .body{fill:var(--accent);} .bodyline{fill:none;stroke:var(--grip);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .aim{stroke:var(--go);stroke-width:2;stroke-dasharray:6 5;fill:none;}
+  .dim{stroke:var(--text);stroke-width:1.5;fill:none;stroke-linecap:round;}
+  .ext{stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1;fill:none;}
+  .crest{stroke:var(--crest);stroke-width:2.5;fill:none;}
+  #nozzle{cursor:ns-resize;touch-action:none;} #nozzle .grab{fill:transparent;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;} .control .value{min-width:62px;text-align:right;}
+  #reset{min-width:90px;width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr 1fr auto;} }
+  /* In Notion's 704 px the name and value sit above the slider, which then has the whole width. It keeps a 40 px touch height */
+  @media (min-width:620px) and (max-width:879px){
+    .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;} .control input{grid-area:2/1/3/3;width:100%;margin:-8px 0 -12px;} .control label,.control .value{position:relative;z-index:1;pointer-events:none;}
+    .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">The First Layer</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Lower the nozzle until the lines touch, then change the flow and watch the joins.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Nozzle</legend>
+      <div class="control"><label for="height">Height</label><input type="range" id="height" min="10" max="35" step="1"><output class="value" id="hv" for="height"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Plastic</legend>
+      <div class="control"><label for="flow">Flow</label><input type="range" id="flow" min="80" max="120" step="1"><output class="value" id="fv" for="flow"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the FDM Calibration research. The spacing of the lines and the shape of the ridges are an example.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { fusion:"#", processes:"#", animation:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #fusion=abc123;processes=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// All sizes are in mm. The shipped first layer is 0.2 high and 0.5 wide, from a 0.4 nozzle.
+// Each line keeps its amount of plastic, so a lower nozzle makes it wider. Example values are the
+// spacing of the lines and SPREAD, the little extra that runs out at the free edges before a ridge forms.
+const AIM=20, WIDE=.5, BORE=.4, SPACE=.49, SPREAD=.0035, CORNER=1-Math.PI/4;
+const PLAN=(AIM/100)*WIDE-CORNER*(AIM/100)**2;                      // plastic in one line, seen end on
+const RIM=.3, SLOPE=.577, BACK=.9;                                  // half the nozzle tip, its cone, the back of a ridge
+const START={ h:28, f:100 }, S={...START};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* The shape of the layer for one height and one flow. The plastic drawn always adds up to the plastic fed. */
+function layer(h=S.h/100, f=S.f/100){
+  const a=PLAN*f, round=Math.sqrt(4*a/Math.PI), t=Math.min(h,round), w=a/t+CORNER*t, gap=SPACE-w, extra=a-SPACE*t;
+  const look=gap>.004?"gaps":extra<-.0004?"touch":extra<=SPREAD?"smooth":"ridges";
+  const up=look==="ridges"?extra-SPREAD:0, H=Math.sqrt(3*up/(BACK+SLOPE));
+  return { h, t, w, look, gap, out:Math.max(0,Math.min(extra,SPREAD)), r:look==="touch"?Math.min(t/2,Math.sqrt(-extra/(4*CORNER))):0, H };
+}
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+let W=0, G, el={};
+const nb="\u00A0", mm=v=>(v/100).toFixed(2)+nb+"mm", times=v=>(v/100).toFixed(2);
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=460, m=wide?16:12, n=wide?4:3;
+  const left=.62, right=wide?.69:.63, dimW=wide?76:0, span=left+(n-1)*SPACE+right;
+  const k=Math.min((W-2*m-dimW)/span,240), x0=(W-(span*k+dimW))/2+left*k;
+  const TALL=.66, top=wide?16:68, bed=Math.round(top+(.35+TALL)*k), bedH=14, plan=bed+bedH+42, planH=wide?100:92, H=Math.round(plan+planH+m);
+  G={k,x0,n,m,bed,plan,planH,wide,xn:x0+(n-1)*SPACE*k};
+  const {xn}=G, p=(x,y)=>`${(xn+x*k).toFixed(1)} ${(-y*k).toFixed(1)}`, mid=.32, shaft=RIM+SLOPE*.55;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Above, a nozzle lays the last of ${n} lines of plastic on the print sheet, cut across so that the ends of the lines show. Below, the same lines seen from above.">
+  <defs><clipPath id="c1"><rect x="${m}" y="${plan}" width="${W-2*m}" height="${planH}" rx="8"/></clipPath>
+  <linearGradient id="gl" x1="0" x2="1"><stop offset="0" stop-color="var(--shade)"/><stop offset="1" stop-color="var(--plastic)"/></linearGradient>
+  <linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="var(--plastic)"/><stop offset="1" stop-color="var(--shade)"/></linearGradient></defs>
+  <text class="head" x="${m}" y="28">Cut Across the Lines</text>
+  <path class="aim" d="M${m} 47h28"/><text x="${m+36}" y="52">Right Height</text>
+  <rect class="bed" x="${m}" y="${bed}" width="${W-2*m}" height="${bedH}" rx="4"/>
+  <path class="plastic" id="cut"/>
+  <path class="aim" d="M${m} ${(bed-AIM/100*k).toFixed(1)}H${wide?(xn+.69*k-14).toFixed(1):W-m}"/>
+  <g id="nozzle"><rect class="grab" x="${xn-shaft*k}" y="${-TALL*k}" width="${2*shaft*k}" height="${TALL*k+6}"/>
+    <path class="body" stroke-linejoin="round" d="M${p(-RIM,0)}L${p(-shaft,.55)}L${p(-shaft,TALL)}L${p(shaft,TALL)}L${p(shaft,.55)}L${p(RIM,0)}Z"/>
+    <path class="plastic" d="M${p(-BORE/2,0)}L${p(-BORE/2,TALL)}L${p(BORE/2,TALL)}L${p(BORE/2,0)}Z"/>
+<path class="bodyline" d="M${(xn-mid*k).toFixed(1)} ${(-.5*k-10).toFixed(1)}v20m-5 -5l5 5l5 -5m-10 -10l5 -5l5 5"/></g>
+  <path class="plastic" id="neck"/>`;
+  if(wide) s+=`<path class="ext" id="ext"/><path class="dim" id="dim"/><text class="head" id="dv" x="${xn+.69*k+12}"></text>`;
+  s+=`<text class="head" x="${m}" y="${plan-11}">Seen from Above</text><text id="sign" x="${W-m}" y="${plan-11}" text-anchor="end"></text>
+  <g clip-path="url(#c1)"><rect class="sheet" x="${m}" y="${plan}" width="${W-2*m}" height="${planH}"/><g id="top"></g></g></svg>`;
+  stage.innerHTML=s; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+const SIGN={gaps:"Gaps",touch:"Lines Touch",smooth:"No Lines Left",ridges:"Ridges"};
+function update(){
+  const {k,x0,n,bed,plan,planH,xn,wide}=G, L=layer(), X=i=>x0+i*SPACE*k, f=v=>v.toFixed(2), T=L.t*k, y=bed-T;
+  // one line with its own rounding on each side
+  const bead=(a,b,ra,rb)=>`M${f(a+ra)} ${f(y)}H${f(b-rb)}A${f(rb)} ${f(rb)} 0 0 1 ${f(b)} ${f(y+rb)}V${f(bed-rb)}A${f(rb)} ${f(rb)} 0 0 1 ${f(b-rb)} ${f(bed)}H${f(a+ra)}A${f(ra)} ${f(ra)} 0 0 1 ${f(a)} ${f(bed-ra)}V${f(y+ra)}A${f(ra)} ${f(ra)} 0 0 1 ${f(a+ra)} ${f(y)}Z`;
+  const free=(L.w/2+L.out*(n-1)/L.t/2)*k, half=SPACE*k/2, apart=L.look==="gaps", joined=!apart&&L.r===0; let d="", t="";
+  const strip=(x,w,fill)=>w>0?`<rect x="${f(x)}" y="${plan}" width="${f(w)}" height="${planH}" fill="${fill}"/>`:"";
+  // the shading seen from above follows the rounding of the same shape
+  const seen=(a,b,ra,rb)=>strip(a,b-a,"var(--plastic)")+strip(a,ra*.7,"url(#gl)")+strip(b-rb*.7,rb*.7,"url(#gr)");
+  if(joined){
+    d=bead(X(0)-free,X(n-1)+free,T/2,T/2); t=seen(X(0)-free,X(n-1)+free,T/2,T/2);
+    if(L.H>0) for(let i=1;i<n;i++){ const foot=X(i)-RIM*k, h=L.H*k, top=foot-SLOPE*h, back=top-BACK*h;
+      d+=`M${f(back)} ${f(y+.5)}V${f(y)}Q${f((back+top)/2)} ${f(y)} ${f(top)} ${f(y-h)}Q${f((foot+top)/2)} ${f(y)} ${f(foot)} ${f(y)}V${f(y+.5)}Z`;
+      t+=strip(back,top-back,"url(#gr)")+strip(top,foot-top,"url(#gl)")+`<path class="crest" d="M${f(top)} ${plan}v${planH}"/>`; }
+  } else for(let i=0;i<n;i++){
+    const a=apart||!i?X(i)-free:X(i)-half, b=apart||i===n-1?X(i)+free:X(i)+half, ra=apart||!i?T/2:L.r*k, rb=apart||i===n-1?T/2:L.r*k;
+    d+=bead(a,b,ra,rb); t+=seen(a,b,ra,rb);
+  }
+  el.cut.setAttribute("d",d); el.top.innerHTML=t;
+  const tip=bed-L.h*k; el.nozzle.setAttribute("transform",`translate(0 ${f(tip)})`);
+  // the plastic that leaves the nozzle always reaches the line under it
+  const b=BORE/2*k, q=Math.min(b,L.t*k*.36); el.neck.setAttribute("d",`M${f(xn-b)} ${f(tip-1)}H${f(xn+b)}Q${f(xn+q)} ${f(tip+2)} ${f(xn+q)} ${f(Math.max(tip+3,y+T*.2))}H${f(xn-q)}Q${f(xn-q)} ${f(tip+2)} ${f(xn-b)} ${f(tip-1)}Z`);
+  if(wide){ const x=xn+.69*k; el.ext.setAttribute("d",`M${f(xn+RIM*k+4)} ${f(tip)}H${f(x+6)}`);
+    el.dim.setAttribute("d",`M${f(x)} ${f(tip+1)}V${f(bed-1)}M${f(x-4)} ${f(tip+6)}l4 -5l4 5M${f(x-4)} ${f(bed-6)}l4 5l4 -5`);
+    el.dv.setAttribute("y",f(tip-7)); el.dv.textContent=mm(S.h); }
+  const ok=L.look==="touch"; el.sign.textContent=SIGN[L.look]; el.sign.setAttribute("class",ok?"good":"bad");
+  $("height").value=S.h; $("hv").textContent=mm(S.h); $("height").setAttribute("aria-valuetext",mm(S.h));
+  $("flow").value=S.f; $("fv").textContent=times(S.f); $("flow").setAttribute("aria-valuetext",times(S.f));
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const {look}=layer(), d=S.h-AIM, e=S.f-100, q=e<-3?-1:e>3?1:0, z=d>0?1:d<-1||(d<0&&!q&&look==="smooth")?-1:0, pc=Math.abs(e)+"%"; let h,p,r;
+  const by=mm(Math.abs(d)), saved=(d>0?"\u2212":"+")+by;
+  const move=d>0?`Bring the nozzle ${by} closer`:`Raise the nozzle by ${by}`;
+  const keep=`${move} with Live Adjust Z. Then save ${saved} as the Z offset, because the printer forgets the knob.`;
+  const less=e<0?`${pc} less plastic than the slicer planned`:`${pc} more plastic than the slicer planned`;
+  const fault=Math.abs(e)>5?"A flow this far from 1.00 suggests another fault first, such as a partly blocked nozzle.":"Set it with the flow test, which has ten solid layers on top.";
+  if(!z&&!q){ h="Right"; p="The lines touch and can still be seen. Each one is pressed into the sheet, and that is the squish you want.";
+    r="Check all five test squares. If they differ from each other, the height is not the problem."; }
+  else if(!q){
+    if(z>0){ h=d<4?"The Nozzle is a Little High":"The Nozzle is Too High"; p=look==="gaps"?(d>=12?"The plastic is hardly pressed at all. It lies in round beads, with gaps between the lines.":"The lines are not pressed enough. They stay narrow, with gaps between them."):"The lines only just touch, because they are not pressed enough."; }
+    else { h=d>-4?"The Nozzle is a Little Low":"The Nozzle is Too Low"; p=look==="ridges"?"The plastic has too little room under the nozzle. It spreads out, and what is left is pushed up into ridges.":"Every line has vanished and the top is perfectly smooth. That is also too low."; }
+    r=keep; }
+  else if(!z){
+    h=q<0?"Too Little Plastic":"Too Much Plastic";
+    p=`The height is right, but a flow of ${times(S.f)} gives ${less}. `+({gaps:"The lines are thin and leave gaps.",touch:"The lines still touch, so one layer hardly shows it.",smooth:"The lines have run together.",ridges:"The extra is pushed up into ridges."})[look];
+    r=fault; }
+  else {
+    const hid=(z>0)!==(q<0), H=z>0?"Too High":"Too Low", F=q<0?"Too Little Plastic":"Too Much Plastic";
+    if(hid){ h=look==="touch"?"It Looks Right, but Two Settings Are Wrong":`${H}, with ${F}`;
+      p=z>0?({gaps:"The extra plastic narrows the gaps, but the nozzle is still too high.",touch:"The extra plastic hides the gaps that a high nozzle leaves.",smooth:"The extra plastic fills the gaps that a high nozzle leaves, and the lines vanish.",ridges:"The extra plastic fills the gaps that a high nozzle leaves, and the rest makes ridges."})[look]
+        :({gaps:"There is so little plastic that even a low nozzle leaves gaps.",touch:"The missing plastic hides the ridges that a low nozzle makes.",smooth:"The missing plastic hides the ridges that a low nozzle makes, but the lines vanish.",ridges:"There is less plastic to push up, but the nozzle is still too low."})[look];
+      p+=" One setting cannot repair another."; }
+    else { h=`${H}, with ${F}`; p=z>0?"The lines are not pressed enough and there is less plastic in them, so the gaps are wide.":look==="ridges"?"There is little room under the nozzle and more plastic to fit in it, so the ridges are high.":"There is little room under the nozzle and more plastic to fit in it, so the lines vanish."; }
+    r=`${move} first, because the height comes before the flow. Then test the flow on its own.`; }
+  const l=link("fusion","Read about Print Design")+link("processes","Read about Processes")+link("animation","Read about Small Tests");
+  return `<h3>${h}</h3><p>${p}</p><p>${r}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}, done=new Set(); let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(S.h=10;S.h<=35;S.h++) for(S.f=80;S.f<=120;S.f++){ const w=words(), key=w.replace(/\d/g,"0"); if(done.has(key)) continue; done.add(key); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const n=el.nozzle; let y,h;
+  n.addEventListener("pointerdown",e=>{ e.preventDefault(); n.setPointerCapture(e.pointerId); y=e.clientY; h=S.h; });
+  n.addEventListener("pointermove",e=>{ if(!n.hasPointerCapture(e.pointerId)) return; const v=clamp(Math.round(h-(e.clientY-y)/G.k*100),10,35); if(v!==S.h){ S.h=v; update(); } });
+  n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+$("height").addEventListener("input",e=>{ S.h=+e.target.value; update(); });
+$("flow").addEventListener("input",e=>{ S.f=+e.target.value; update(); });
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

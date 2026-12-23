@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How a Chat Fills Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --on-deep:var(--text); --talk:var(--accent); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --on-deep:var(--surface); --talk:var(--purple-lightest); } .btn.is-on{color:var(--surface);} }
+  /* Nothing on this drawing is dragged, so a finger may scroll the page from it. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .in{font-weight:700;fill:var(--purple-dark);} svg .in.lit{fill:var(--surface);} svg .in.deep{fill:var(--on-deep);}
+  .bed{fill:var(--surface);}
+  .glass{fill:none;stroke:var(--text-muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .grid{stroke:var(--text-muted);stroke-opacity:.22;stroke-width:1;fill:none;}
+  .test{stroke:var(--text);stroke-width:1.5;stroke-dasharray:5 5;fill:none;}
+  /* One colour for each thing in the window. The buttons carry the same colours, so they are the key. */
+  .k-rules{fill:var(--text-muted);background:var(--text-muted);}
+  .k-talk{fill:var(--talk);background:var(--talk);}
+  .k-file{fill:var(--purple-700);background:var(--purple-700);}
+  .k-research{fill:var(--emerald);background:var(--emerald);}
+  .k-pictures{fill:var(--emerald-lightest);background:var(--emerald-lightest);}
+  .k-summary{fill:var(--text);background:var(--text);}
+  .k-note{fill:var(--hi);background:var(--hi);}
+  .key{display:flex;flex-wrap:wrap;gap:0 var(--s4);padding:0 var(--s3) var(--s2);color:var(--text-muted);font-size:15px;line-height:25px;}
+  .key span{display:inline-flex;align-items:center;gap:var(--s2);}
+  .sw{flex:none;width:14px;height:14px;border-radius:4px;}
+  .key .dash{flex:none;width:19px;height:0;border-top:2px dashed var(--text);}
+  /* controls. The four things to add have their own row in Notion's 704 px, and all three share one row on a wide screen */
+  .controls{display:grid;grid-template-columns:1fr 1fr;} #g-add{grid-column:1/-1;}
+  .adds{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);}
+  .add{padding:var(--s1) var(--s1);white-space:nowrap;}
+  .add span{display:flex;justify-content:center;align-items:center;gap:var(--s2);} .add small{display:block;font-size:15px;line-height:20px;font-weight:400;color:var(--text-muted);}
+  #hand,#reset{width:100%;height:100%;}
+  #hand[aria-disabled=true]{color:var(--text-muted);cursor:default;border-color:transparent;}
+  #hand{white-space:nowrap;}
+  @media (max-width:619px){ .adds{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);} .add,#hand{padding-left:0;padding-right:0;} .add span{gap:var(--s1);} }
+  @media (min-width:620px){ .controls{grid-template-columns:2fr 1fr;} .adds{grid-template-columns:repeat(4,1fr);} }
+  @media (min-width:1020px){ .controls{grid-template-columns:1fr auto auto;} #g-add{grid-column:auto;} #hand{min-width:150px;} #reset{min-width:96px;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;} .num{white-space:nowrap;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">How a Chat Fills Up</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage">
+    <div id="draw"></div>
+    <div class="key">
+      <span><i class="sw k-rules"></i>Instructions</span><span><i class="sw k-summary"></i>Summary</span><span><i class="sw k-note"></i>Handover</span>
+      <span><i class="dash"></i>All 18 Models Did Worse</span>
+    </div>
+  </div></div>
+  <p class="block-guide">Add to the chat until it is nearly full, watch what each message reads, then hand over.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group" id="g-add"><legend class="control-group-title">Add to the Chat</legend><div class="adds">
+      <button class="btn add" type="button" data-add="talk"><span><i class="sw k-talk"></i>10 Exchanges</span><small>40&#8201;000 tokens</small></button>
+      <button class="btn add" type="button" data-add="file"><span><i class="sw k-file"></i>Long File</span><small>100&#8201;000 tokens</small></button>
+      <button class="btn add" type="button" data-add="research"><span><i class="sw k-research"></i>Research</span><small>150&#8201;000 tokens</small></button>
+      <button class="btn add" type="button" data-add="pictures"><span><i class="sw k-pictures"></i>Pictures</span><small>50&#8201;000 tokens</small></button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Next Chat</legend>
+      <button class="btn" id="hand" type="button">Hand Over</button>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the research on long chats. The sizes and the summary point are examples.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { platformDocs:"#", skills:"#", llmWiki:"#", cookbook:"#", secondBrain:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #skills=abc123;cookbook=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// From the research. The window of the newer models, and the history used in the Chroma test. In tokens.
+const FULL=1e6, TEST=113e3;
+// Examples. The size of each thing, the level at which the app sums up, and how much recent work it leaves alone.
+const SIZE={ rules:20e3, talk:4e3, file:100e3, research:150e3, pictures:50e3, summary:40e3, note:1e3 }, NEAR=950e3, RECENT=150e3;
+const NAME={ talk:n=>n===1?"1 Exchange":n+" Exchanges", file:n=>n===1?"Long File":n+" Long Files", research:n=>n===1?"Research":n+"\u00A0\u00D7\u00A0Research", pictures:n=>n===1?"Pictures":n+"\u00A0\u00D7\u00A0Pictures", rules:()=>"Instructions", summary:()=>"Summary", note:()=>"Handover" };
+const DEEP=new Set(["file","research"]);
+const SHOWN=120, LEAST=40;                                          // messages on the chart at once
+
+const $=id=>document.getElementById(id), stage=$("stage"), draw=$("draw"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const thin=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,"\u2009");
+const pct=v=>Math.round(v/FULL*100)+"%";
+
+/* ---------- The chat ---------- */
+// units are what the window holds, oldest first. turns has one snapshot of the window for each message sent.
+let S, W=0, G, raf=0, u=1;
+const sum=a=>a.reduce((t,x)=>t+x.size,0), unit=k=>({kind:k,size:SIZE[k],from:0,to:SIZE[k]});
+const runs=(a,f=x=>x.size)=>{ const o=[]; for(const x of a){ const l=o[o.length-1]; if(l&&l.kind===x.kind){ l.size+=f(x); l.n+=x.gone?0:1; } else o.push({kind:x.kind,size:f(x),n:x.gone?0:1}); } return o; };
+function read(extra=0){ const t=sum(S.units)+extra; S.turns.push({runs:runs(S.units)}); S.total+=t; S.act.read+=t; S.act.sent++; }
+// Near the limit, a summary takes the place of everything but the standing instructions and the newest work.
+function sumUp(){ let keep=0,i=S.units.length; while(i>1&&keep+S.units[i-1].size<=RECENT) keep+=S.units[--i].size;
+  S.gone.push(...S.units.slice(1,i)); S.units=[S.units[0],unit("summary"),...S.units.slice(i)]; S.act.folded=true; }
+function send(k){ if(sum(S.units)+SIZE[k]>NEAR) sumUp(); S.units.push(unit(k)); read(); }
+function begin(kind){ cancelAnimationFrame(raf); u=1; S.gone=[]; S.units.forEach(x=>x.from=x.to=x.size); S.act={kind,read:0,sent:0,folded:false}; S.was=S.turns.length; S.before=[...S.units]; }
+function add(k){ begin(k); for(let i=0;i<(k==="talk"?10:1);i++) send(k); show(); }
+const fresh=()=>S.units.every(x=>x.kind==="rules"||x.kind==="note");
+function handOver(){ if(fresh()) return; begin("note");
+  read(SIZE.note);                                                  // the old chat is read once more to write the note
+  S.act.last=S.act.read; S.gone=S.units.slice(1); S.units=[S.units[0],unit("note")]; read(); show(); }
+function reset(){ S={units:[unit("rules")],gone:[],turns:[],total:0}; begin("start"); for(let i=0;i<10;i++) send("talk"); begin("start"); show(true); }
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=460, m=wide?16:12, ax=m+68; let H,V,C;
+  if(wide){ const h=W>=900?290:222, vw=W>=900?230:172; V={x:ax,y:38,w:vw,h}; C={x:ax+vw+26,y:38,w:W-m-ax-vw-26,h}; H=V.y+h+34; }
+  else { const h=196; V={x:ax,y:38,w:W-m-ax,h}; C={x:ax,y:V.y+h+90,w:W-m-ax,h}; H=C.y+h+34; }
+  G={V,C,wide,ax,m,H};
+  const Y=(p,v)=>p.y+p.h*(1-v/FULL); G.Y=Y;
+  const axis=p=>[[0,"0"],[TEST,thin(TEST)],[25e4,thin(25e4)],[5e5,thin(5e5)],[75e4,thin(75e4)],[FULL,"1\u00A0million"]].map(([v,t])=>`<text${v===TEST?' class="head"':""} x="${ax-10}" y="${Y(p,v)+5}" text-anchor="end">${t}</text>`).join("");
+  const lines=p=>`<path class="grid" d="${[25e4,5e5,75e4,FULL].map(v=>`M${p.x} ${Y(p,v)}h${p.w}`).join("")}"/>`;
+  const test=(a,b,p)=>`<path class="test" d="M${a} ${Y(p,TEST)}H${b}"/>`;
+  const right=p=>p.x+p.w;
+  const r=12, glass=`M${V.x} ${V.y-6}V${V.y+V.h-r}a${r} ${r} 0 0 0 ${r} ${r}H${right(V)-r}a${r} ${r} 0 0 0 ${r} ${-r}V${V.y-6}`;
+  draw.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="The context window drawn as a glass that fills with everything in the chat. Beside it, on the same scale, one bar for each message shows that the whole chat is read again every time.">
+  <clipPath id="cv"><path d="${glass}Z"/></clipPath>
+  <text class="head" x="${V.x}" y="22">The Window</text><text id="fullt" x="${right(V)}" y="22" text-anchor="end"></text>
+  <text class="head" x="${C.x}" y="${C.y-(wide?16:38)}">Read on Each Message</text><text id="tot" x="${wide?right(C):C.x}" y="${C.y-16}"${wide?' text-anchor="end"':""}></text>
+  <path class="bed" d="${glass}Z"/><rect class="bed" x="${C.x}" y="${C.y}" width="${C.w}" height="${C.h}"/>
+  ${axis(V)}${wide?"":axis(C)}${lines(V)}${lines(C)}
+  <g clip-path="url(#cv)" id="slabs"></g><g id="bars"></g>
+  ${wide?test(V.x,right(C),V):test(V.x,right(V),V)+test(C.x,right(C),C)}
+  <path class="glass" d="${glass}"/><path class="grid" d="M${C.x} ${C.y+C.h}h${C.w}" style="stroke-opacity:.6"/>
+  <g id="names"></g><g id="feet"></g></svg>`;
+  paint(); hold();
+}
+
+/* ---------- Drawing ---------- */
+const THICK=4;                                                      // the handover would be thinner than a hair, so it is drawn thicker
+const tall=(p,r)=>r.kind==="note"&&r.size>0?THICK*Math.min(1,r.size/SIZE.note):p.h*r.size/FULL;
+function pile(p,x,w,rs,gap){ let y=p.y+p.h, s=""; const at=[]; for(const r of rs){ const h=tall(p,r); y-=h; if(h>.2) s+=`<rect class="k-${r.kind}" x="${x.toFixed(2)}" y="${(y+(h>4?gap:0)).toFixed(2)}" width="${w.toFixed(2)}" height="${(h-(h>4?gap:0)).toFixed(2)}"/>`; at.push([r,y,h]); } return {s,at,top:y}; }
+function paint(){
+  const {V,C}=G, e=u<.5?2*u*u:1-2*(1-u)*(1-u), now=x=>x.from+(x.to-x.from)*e;
+  // what is leaving sits just above the standing instructions, where it was
+  const live=u<1?[S.units[0],...S.gone,...S.units.slice(1)]:S.units;
+  const a=pile(V,V.x,V.w,runs(live,now),1.5); $("slabs").innerHTML=a.s;
+  $("names").innerHTML=a.at.filter(([r,,h])=>h>=19&&r.n).map(([r,y,h])=>{ const t=NAME[r.kind](r.n), c=y+h/2, d=G.Y(V,TEST), w=t.length*8+12;
+    // the dashed line stops short of a name it would run through
+    return (Math.abs(c-d)<12?`<rect class="k-${r.kind}" x="${V.x+V.w/2-w/2}" y="${d-1.5}" width="${w}" height="3"/>`:"")+`<text class="in${DEEP.has(r.kind)?" deep":r.kind==="summary"?" lit":""}" x="${V.x+V.w/2}" y="${(c+5.75).toFixed(1)}" text-anchor="middle">${t}</text>`; }).join("");
+  // the bars, one for each message, drawn on the same scale as the window
+  const n=S.turns.length, seen=Math.min(n,S.was+Math.ceil((n-S.was)*e)), dom=Math.max(LEAST,Math.min(SHOWN,n)), first=Math.max(0,n-SHOWN), step=C.w/dom, gap=step>=4?1.5:step>=2.6?.75:0;
+  let s=""; for(let i=first;i<seen;i++) s+=pile(C,C.x+(i-first)*step+gap/2,step-gap,S.turns[i].runs,0).s; $("bars").innerHTML=s;
+  const lx=C.x+(seen-first-.5)*step, ly=C.y+C.h+21, lab="Message "+seen;
+  const half=(lab.length*8.4)/2, cx=Math.max(C.x+half,Math.min(C.x+C.w-half,lx));
+  $("feet").innerHTML=`<text class="head" x="${cx.toFixed(1)}" y="${ly}" text-anchor="middle">${lab}</text>`+(cx-half>C.x+34?`<text x="${C.x}" y="${ly}">${first+1}</text>`:"");
+  $("fullt").textContent=pct(live.reduce((t,x)=>t+now(x),0))+" Full";
+  $("tot").textContent=thin(S.total)+(C.w>430?" Tokens":"")+" So Far";
+}
+function show(quiet){
+  // from the old sizes to the new ones
+  S.gone.forEach(x=>{ x.gone=true; x.to=0; }); S.units.forEach(x=>{ if(!S.before.includes(x)) x.from=0; });
+  S.gone=S.gone.filter(x=>S.before.includes(x));
+  $("hand").setAttribute("aria-disabled",fresh());
+  const w=words(facts()); if(readout.innerHTML!==w) readout.innerHTML=w;
+  if(quiet||still||!G){ u=1; if(G) paint(); return; }
+  u=0; const t0=performance.now(), T=S.act.folded||S.act.kind==="note"?600:300;
+  const go=t=>{ u=Math.max(0,Math.min(1,(t-t0)/T)); paint(); if(u<1) raf=requestAnimationFrame(go); }; paint(); raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const FRESH10=(()=>{ let t=0; for(let i=1;i<=10;i++) t+=SIZE.rules+SIZE.note+SIZE.talk*i; return t; })();
+const facts=()=>({ T:sum(S.units), kind:S.act.kind, read:S.act.read, last:S.act.last, folded:S.act.folded, summary:S.units.some(x=>x.kind==="summary"), note:S.units.some(x=>x.kind==="note") });
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(f){
+  let h,p,q,l=link("platformDocs","Compare Window Sizes")+link("llmWiki","Keep Knowledge in Pages");
+  const full=`The window is ${pct(f.T)} full`;
+  if(f.kind==="note"){ h="A Fresh Chat with a Short Note";
+    p=`${full}. The note holds the goal, the decisions, your corrections and the next step in under 400 words.`;
+    q="The new chat cannot see old files or pictures, so add what it needs again.";
+    l=link("cookbook","See Where the Template Began")+link("secondBrain","Give Lasting Facts a Home"); return out(); }
+  if(f.folded){ h="Older Messages Were Summarised";
+    p="Near the limit, the app can put a summary in place of older messages. The full history is kept, but older detail is less reliable.";
+    q="This uses more of your limit. Take it as a sign to hand over.";
+    l=link("skills","Keep Each Skill Short")+link("llmWiki","Keep Knowledge in Pages"); return out(); }
+  if(f.T<TEST){ h=f.note?"The Fresh Chat is Still Light":"A Short Chat is Light to Read";
+    p=`${full}. It holds the standing instructions, every message so far and Claude\u2019s own answers.`; }
+  else if(f.T>=8e5){ h="Hand Over Before it is Full";
+    p=`${full}. Near the limit, older messages can be summarised. Claude is at its least sharp when it sums up a very long chat.`; }
+  else if(f.summary){ h="Carrying on from a Summary";
+    p=`${full}. Part of the chat is now a summary, so the older detail is less reliable.`; }
+  else if(f.T<4e5){ h="Lots of Room, but Accuracy Can Already Fall";
+    p=`${full}. In a 2025 test, all 18 models did better with a short prompt than with 113\u2009000 tokens of history around it.`; }
+  else { h="More to Look Through, Less Weight for Each Part";
+    p=`${full}. Accuracy and recall both fall as a chat grows, and material from a finished task distracts from the new one.`; }
+  if(f.kind==="start") q="Claude reads the whole chat again on every message, so each bar shows it all.";
+  else if(f.kind==="talk") q=`Those ten exchanges read ${thin(f.read)} tokens. ${f.read>FRESH10*1.2?`In a fresh chat, only ${thin(FRESH10)}.`:"In a fuller chat, they read far more."}`;
+  else q=`That message read all ${thin(f.T)} tokens. The next one reads them all again.`;
+  return out();
+  function out(){ return `<h3>${h}</h3><p>${p}</p><p>${q}</p>`.replace(/\d+(\u2009\d{3})+/g,'<span class="num">$&</span>')+(l?`<div class="links">${l}</div>`:""); }
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ let m=0; ghost.style.width=readout.offsetWidth+"px";
+  const test=f=>{ ghost.innerHTML=words(f); m=Math.max(m,ghost.offsetHeight); };
+  for(const T of [68e3,11e4,288e3,388e3,588e3,788e3,888e3,948e3]) for(const summary of [false,true]) for(const kind of ["start","talk","file","research","pictures"]) test({T,kind,summary,note:true,read:8888e3});
+  test({T:21e3,kind:"note"}); test({T:288e3,kind:"file",folded:true}); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>add(b.dataset.add)));
+$("hand").addEventListener("click",handOver);
+$("reset").addEventListener("click",reset);
+
+reset();
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

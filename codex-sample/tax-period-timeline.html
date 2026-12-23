@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Year End Deadlines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --on:var(--text); --tax:var(--emerald-light); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --on:var(--surface); --tax:var(--emerald); } }
+  /* A finger may scroll the page from the drawing, except on the accounts bar and its two ends. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .on{font-weight:700;fill:var(--on);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  .year{fill:var(--surface);} .tick{stroke:var(--text-muted);stroke-opacity:.45;stroke-width:1;}
+  .grid{stroke:var(--text-muted);stroke-opacity:.16;stroke-width:1;}
+  /* Purple counts from the accounts, green from a tax period */
+  .acc{fill:var(--purple);stroke:var(--accent);stroke-width:1.5;} .tax{fill:var(--emerald-dark);stroke:var(--tax);stroke-width:1.5;}
+  .dot-acc{fill:var(--accent);} .dot-tax{fill:var(--tax);}
+  .open{stroke:var(--accent);stroke-width:2;stroke-dasharray:0 7;stroke-linecap:round;fill:none;}
+  .drop{stroke:var(--tax);stroke-width:1.5;stroke-dasharray:3 4;fill:none;}
+  .end{stroke:var(--hi);stroke-width:2;fill:none;}
+  .grip{cursor:ew-resize;touch-action:none;} .grab{fill:transparent;}
+  .knob-end{fill:var(--hi);} .knob-start{fill:var(--accent);stroke:var(--page);stroke-width:1.5;} .notch{stroke:var(--purple-dark);stroke-width:1.5;stroke-linecap:round;}
+  @media (prefers-color-scheme: light){ .knob-start + .notch{stroke:var(--surface);} }
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;} .value{text-align:right;white-space:nowrap;}
+  #ev{min-width:90px;} #lv{min-width:76px;} #reset{width:100%;min-width:90px;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr 1fr auto;} }
+  /* In Notion's 704 px the name and value sit above the slider, which then has the whole width. It keeps a 40 px touch height */
+  @media (min-width:620px) and (max-width:879px){
+    .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;} .control input{grid-area:2/1/3/3;width:100%;margin:-8px 0 -12px;} .control label,.control .value{position:relative;z-index:1;pointer-events:none;}
+    .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Year End Deadlines</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the gold year end, make the accounts longer, and watch the deadlines move.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Year End</legend>
+      <div class="control"><label for="end">Ends</label><input type="range" id="end" min="1" max="12" step="1"><output class="value" id="ev" for="end"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Accounts</legend>
+      <div class="control"><label for="len">Length</label><input type="range" id="len" min="12" max="18" step="1"><output class="value" id="lv" for="len"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the UK Company Tax & Accounting research. The company is an example, and its first tax period is taken to start with its accounts.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { directorDuties:"#", quickbooks:"#", financialModel:"#", routines:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #quickbooks=abc123;routines=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The rules. Every period is counted in months from a month end to a month end.
+const LATER_ACCOUNTS=9, TAX=9, RETURN=12, TAX_MAX=12, LEN_MAX=18;   // tax is due one day after its nine months
+// The example. The year end is the last day of a month in 2030. No February on the drawing falls in a leap year.
+const YEAR=2030, START={ end:6, len:12 }, S={...START};
+// Months are counted from January 2028, so 0 is the start of 1 January 2028.
+const Y0=2028, A=7, B=48;                                           // the drawing runs from August 2028 to December 2031
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], nb="\u00A0";
+const days=m=>new Date(Date.UTC(Y0,m+1,0)).getUTCDate();
+const name=(m,d)=>`${d}${nb}${MON[m%12]}${nb}${Y0+Math.floor(m/12)}`;
+const lastDay=m=>name(m-1,days(m-1)), firstDay=m=>name(m,1);         // the day before a month boundary, and the day after it
+const months=n=>`${n}${nb}month${n===1?"":"s"}`, Months=n=>`${n} Month${n===1?"":"s"}`;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+function dates(){
+  const end=(YEAR-Y0)*12+S.end, start=end-S.len, long=S.len>TAX_MAX, one=start+Math.min(S.len,TAX_MAX);
+  return { start, end, long, one, extra:S.len-TAX_MAX, acc:end+LATER_ACCOUNTS, tax1:one+TAX, tax2:end+TAX, ret:end+RETURN };
+}
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+let W=0, X, PX=1, drag=null;
+
+/* ---------- Drawing ---------- */
+function draw(){
+  W=stage.clientWidth; const wide=W>=520, m=wide?16:14, big=W>=900, D=dates();
+  PX=(W-2*m)/(B-A); X=t=>m+(t-A)*PX;
+  const day=t=>1/days(t), f=v=>v.toFixed(1), xe=X(D.end), xs=X(D.start), x1=X(D.one);
+  const bh=big?32:28, yA=wide?82:100, yT=yA+bh+8, rows0=yT+bh+(wide?22:20), area=wide?(big?264:232):268, H=rows0+area+(wide?4:0);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A timeline from August 2028 to December 2031. It shows the accounts, the tax periods inside them, and how long after each one the tax, the accounts and the return are due.">`;
+  // the calendar
+  s+=`<rect class="year" x="${m}" y="12" width="${W-2*m}" height="28" rx="6"/>`;
+  for(let t=A+1;t<B;t++) if(t%12) s+=`<path class="tick" d="M${f(X(t))} 40v-${wide?5:3}"/>`;
+  for(let y=0;y<4;y++){ const a=Math.max(A,y*12), b=(y+1)*12, w=(b-a)*PX;
+    if(a>A) s+=`<path class="grid" d="M${f(X(a))} 40V${H}"/><path class="tick" d="M${f(X(a))} 12v28"/>`;
+    if(w>40) s+=`<text class="head" x="${f((X(a)+X(b))/2)}" y="31" text-anchor="middle">${Y0+y}</text>`; }
+  // where each clock starts
+  const R=D.long?["t1","t2","ac","rt"]:["t1","ac","rt"], pitch=area/R.length, rb=wide?24:16, up=wide?25:46;
+  const yOf=i=>rows0+pitch*i+(pitch-(up+rb))/2+up-(wide?4:2);
+  if(D.long&&wide) s+=`<path class="drop" d="M${f(x1)} ${yT+bh}V${f(yOf(0))}"/>`;
+  s+= wide?`<path class="end" d="M${f(xe)} 72V${f(yOf(R.length-1)+rb)}"/>`
+          :`<path class="end" d="M${f(xe)} 72V${yT+bh+5}${R.map((k,i)=>k==="t1"&&D.long?"":`M${f(xe)} ${f(yOf(i)-4)}v${rb+8}`).join("")}"/>`;
+  // the accounts and the tax periods
+  const bar=(c,a,b,y,h)=>`<rect class="${c}" x="${f(a+.75)}" y="${f(y+.75)}" width="${f(b-a-1.5)}" height="${h-1.5}" rx="${Math.min(6,(b-a)/3).toFixed(1)}"/>`;
+  const mid=(a,b,y,h,t)=>`<text class="on" x="${f((a+b)/2)}" y="${f(y+h/2+5)}" text-anchor="middle">${t}</text>`;
+  s+=bar("acc",xs,xe,yA,bh);
+  const side=xe+84<W-6;                                             // on a phone a short bar has no room between its two ends
+  s+= wide?mid(xs,xe,yA,bh,"Accounts")+`<text class="head" x="${f(xe+18)}" y="${yA+bh/2+5}">${Months(S.len)}</text>`
+    :xe-xs>=95?mid(xs+7,xe-9,yA,bh,"Accounts"):`<text class="head" x="${f(side?xe+16:xs-13)}" y="${yA+bh/2+5}"${side?"":' text-anchor="end"'}>Accounts</text>`;
+  s+=bar("tax",xs,x1,yT,bh)+mid(xs,x1,yT,bh,wide?`${D.long?"Period 1":"Tax Period"}, 12 Months`:D.long?"Period 1":"Tax");
+  if(D.long) s+=bar("tax",x1,xe,yT,bh)+`<text class="head" x="${f(xe+(wide?18:10))}" y="${yT+bh/2+5}">Period 2${wide?`, ${Months(D.extra)}`:""}</text>`;
+  // the job, and under it how long the wait is
+  const says=(y,label,wait)=>{ const t=wide?y+rb/2-14:y-31; s+=`<text class="head" x="${m}" y="${f(t+4)}">${label}</text><text x="${m}" y="${f(t+(wide?24:21))}">${wait}</text>`; };
+  // each deadline is a bar as long as its wait, with the date at the far end
+  const row=(i,label,wait,from,to,date,c)=>{ const y=yOf(i), a=X(from), b=X(to), half=45;
+    const lo=wide?(from<D.end?xe+6:m):m+124, cx=clamp(b,lo+half,W-m-half);
+    says(y,label,wait); s+=bar(c,a,b,y,rb);
+    s+=`<circle class="dot-${c}" cx="${f(b)}" cy="${f(y+rb/2)}" r="${wide?7:6}"/>`;
+    s+=`<text class="head" x="${f(cx)}" y="${f(y-10)}" text-anchor="middle">${date}</text>`; };
+  R.forEach((k,i)=>{
+    if(k==="t1") row(i,D.long?"Tax for Period 1":"Corporation Tax","9 months & 1 day",D.one,D.tax1+day(D.tax1),firstDay(D.tax1),"tax");
+    if(k==="t2") row(i,"Tax for Period 2","9 months & 1 day",D.end,D.tax2+day(D.tax2),firstDay(D.tax2),"tax");
+    if(k==="rt") row(i,D.long?"Both Returns to HMRC":"Return to HMRC","12 months",D.end,D.ret,lastDay(D.ret),"acc");
+    if(k==="ac"){
+      if(!D.long) row(i,"Accounts to Companies House","9 months",D.end,D.acc,lastDay(D.acc),"acc");
+      else { const y=yOf(i);
+        // The nine months belong to later accounts, so a first set over 12 months has no date here
+        says(y,"First Accounts","See the Companies House record");
+        s+=`<path class="open" d="M${f(xe+9)} ${f(y+rb/2)}H${W-m}"/>`; }
+    }
+  });
+  // the two ends that can be dragged
+  const yk=yA+bh/2, place=(x,w)=>clamp(x,m+w/2,W-m-w/2);
+  s+=`<text class="hi" x="${f(place(xe,92))}" y="64" text-anchor="middle">${lastDay(D.end)}</text>`;
+  s+=`<text x="${f(place(xs,80))}" y="${wide?64:88}" text-anchor="middle">${firstDay(D.start)}</text>`;
+  s+=`<g class="grip" data-g="end"><rect class="grab" x="${f(xs+20)}" y="${yk-22}" width="${f(xe-xs+4)}" height="44"/><circle class="knob-end" cx="${f(xe)}" cy="${yk}" r="10"/><path class="notch" d="M${f(xe-2.5)} ${yk-4}v8M${f(xe+2.5)} ${yk-4}v8"/></g>`;
+  s+=`<g class="grip" data-g="len"><rect class="grab" x="${f(xs-22)}" y="${yk-22}" width="42" height="44"/><circle class="knob-start" cx="${f(xs)}" cy="${yk}" r="8"/><path class="notch" d="M${f(xs-2)} ${yk-3}v6M${f(xs+2)} ${yk-3}v6"/></g>`;
+  stage.innerHTML=s+"</svg>";
+}
+function update(){
+  draw(); const D=dates();
+  $("end").value=S.end; $("ev").textContent=lastDay(D.end); $("end").setAttribute("aria-valuetext",lastDay(D.end));
+  $("len").value=S.len; $("lv").textContent=Months(S.len); $("len").setAttribute("aria-valuetext",months(S.len));
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const D=dates(); let h,p,q,l;
+  if(!D.long){
+    h="The Tax is Due Before the Return";
+    p=`Accounts that end on ${lastDay(D.end)} are due at Companies House by ${lastDay(D.acc)}. The tax is due one day later.`;
+    q=`The return can wait until ${lastDay(D.ret)}, yet you need its answer before you pay.`;
+    l=link("directorDuties","Read about Director Duties")+link("quickbooks","Read about QuickBooks")+link("routines","Read about Routines");
+  } else {
+    h="One Set of Accounts, Two Tax Periods";
+    p=`A tax period can never be longer than 12${nb}months, so the last ${D.extra===1?"month becomes":months(D.extra)+" become"} a second one. The first tax bill is due ${months(D.extra)} before the second.`;
+    q="The 9-month rule is for later accounts, so read the date on the Companies House record.";
+    l=link("directorDuties","Read about Director Duties")+link("financialModel","Read about the Financial Model");
+  }
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(let e=1;e<=12;e++) for(let n=12;n<=LEN_MAX;n++){ S.end=e; S.len=n; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+// The stage keeps the pointer, because the drawing inside it is drawn again at every step.
+stage.addEventListener("pointerdown",e=>{ const g=e.target.closest(".grip"); if(!g) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); drag={ g:g.dataset.g, x:e.clientX, end:S.end, len:S.len }; });
+stage.addEventListener("pointermove",e=>{ if(!drag) return; const d=Math.round((e.clientX-drag.x)/PX), was=S.end+"/"+S.len;
+  if(drag.g==="end") S.end=clamp(drag.end+d,1,12); else S.len=clamp(drag.len-d,12,LEN_MAX);
+  if(was!==S.end+"/"+S.len) update(); });
+for(const t of ["pointerup","pointercancel","lostpointercapture"]) stage.addEventListener(t,()=>{ drag=null; });
+stage.addEventListener("touchstart",e=>{ if(e.target.closest(".grip")) e.preventDefault(); },{passive:false});
+$("end").addEventListener("input",e=>{ S.end=+e.target.value; update(); });
+$("len").addEventListener("input",e=>{ S.len=+e.target.value; update(); });
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1){ draw(); hold(); } }).observe(stage);
+update(); hold();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

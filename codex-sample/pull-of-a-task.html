@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Pull of a Task</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --go:var(--emerald-light); --go-text:var(--emerald-lightest); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --go:var(--emerald); --go-text:var(--emerald); } .btn.is-on{color:var(--surface);} }
+  /* A finger may scroll the page from the sum at the top, and never from the plot. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums lining-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .num{font-weight:700;font-size:22px;fill:var(--text);}
+  svg .op{font-size:22px;} svg .small .num,svg .small .op{font-size:19px;}
+  svg .win{fill:var(--go-text);}
+  svg .own{font-weight:700;}
+  .plot{fill:var(--surface);}
+  .grid{stroke:var(--text-muted);stroke-opacity:.2;stroke-width:1;fill:none;}
+  .axis{stroke:var(--text-muted);stroke-opacity:.7;stroke-width:1.5;fill:none;stroke-linecap:round;}
+  .curve{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;}
+  .zone{fill:var(--go);fill-opacity:.7;}
+  .rival{stroke:var(--text-muted);stroke-width:2;stroke-dasharray:7 6;fill:none;}
+  .lead{stroke:var(--hi);stroke-width:1.5;stroke-dasharray:1 5;stroke-linecap:round;fill:none;}
+  .bar-r{fill:var(--text-muted);} .bar-t{fill:var(--accent);} .bar-t.on{fill:var(--go);}
+  .dot{fill:var(--hi);stroke:var(--surface);stroke-width:2;}
+  #grab{fill:transparent;cursor:ew-resize;touch-action:none;}
+  /* controls. Sliders in one row of three from 620 px, name and value above each. The two button groups share the next row */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control{display:grid;grid-template-columns:1fr auto;gap:0;min-height:44px;}
+  .control input{grid-area:2/1/3/3;width:100%;min-width:0;height:40px;margin:-7px 0 -8px;}
+  .control label,.control output{position:relative;z-index:1;pointer-events:none;} .control output{text-align:right;}
+  .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  .sliders{display:grid;grid-template-columns:1fr;gap:var(--s2) var(--s4);}
+  .btn-row{flex-wrap:nowrap;} .btn-row .btn{flex:1 1 0;padding-left:var(--s1);padding-right:var(--s1);} #reset{width:100%;min-width:150px;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto;} .task{grid-column:1/-1;} .sliders{grid-template-columns:repeat(3,1fr);} }
+  @media (min-width:1020px){ .controls{grid-template-columns:1fr auto auto;} .task{grid-column:auto;} .btn-row .btn{min-width:90px;} #reset{min-width:100px;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">The Pull of a Task</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the gold dot towards today, try the three moves, and watch which pull wins.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group task"><legend class="control-group-title">The Real Task</legend><div class="sliders">
+      <div class="control"><label for="C">Confidence</label><output class="value" id="Cv" for="C"></output><input type="range" id="C" min="5" max="100" step="5"></div>
+      <div class="control"><label for="V">Value</label><output class="value" id="Vv" for="V"></output><input type="range" id="V" min="1" max="10" step="1"></div>
+      <div class="control"><label for="D">Days Away</label><output class="value" id="Dv" for="D"></output><input type="range" id="D" min="1" max="40" step="1"></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Three Moves</legend><div class="btn-row">
+      <button class="btn" type="button" data-move="V">Smaller</button>
+      <button class="btn" type="button" data-move="C">Safer</button>
+      <button class="btn" type="button" data-move="D">Nearer</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Procrastination Note. One theory, with example numbers. Today counts as 1 day.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { collector:"#", personas:"#", phone:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #collector=abc123;phone=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The sum is confidence times value, divided by days away. All numbers are the note's invented examples.
+const BIG={C:50,V:8,D:40};          // 0.5 x 8 / 40 = 0.1
+const SMALL={C:90,V:3,D:1};         // 0.9 x 3 / 1  = 2.7
+const RIVAL=1.9;                    // 0.95 x 2 / 1 = 1.9, one more article
+const DMAX=40, PMAX=10, S={...BIG};
+const pull=(s,d=s.D)=>s.C*s.V/100/d, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lead=s=>{ const p=pull(s)-RIVAL; return Math.abs(p)<1e-9?0:Math.sign(p); };
+// the furthest whole day on which the task still beats the article. 0 means never
+const lastDay=s=>Math.ceil(pull(s,1)/RIVAL-1e-9)-1;
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+let W=0, G, el={}, shown={...S}, raf=0;
+const nb="\u00A0", days=n=>n+nb+(n===1?"day":"days");
+const show=p=>p<.01?"under"+nb+"0.01":p<.095||(Math.abs(p-RIVAL)<.0501&&Math.abs(p-RIVAL)>1e-9)?p.toFixed(2):p.toFixed(1);
+const times=r=>r.toFixed(1)==="2.0"?"twice":(r>=9.95?String(Math.round(r)).replace(/\B(?=(\d{3})+$)/g,"\u202F"):r.toFixed(1).replace(/\.0$/,""))+nb+"times";
+
+const harder=r=>r<1.05?"slightly harder":times(r)+" as hard";
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=460, m=wide?20:12, H=wide?332:328;
+  const bw=wide?46:28, gap=wide?28:18, right=W-m-(wide?8:12);
+  const b2=right-bw, b1=b2-gap-bw, x0=m+(wide?34:32), x1=b1-(wide?38:20), y0=290, y1=124;
+  const X=d=>x0+(DMAX-d)/(DMAX-1)*(x1-x0), Y=p=>y0-p/PMAX*(y0-y1);
+  G={X,Y,x0,x1,y0,y1,b1,b2,bw,wide};
+  // the sum
+  const mid=wide?[.125,.375,.625,.875].map(f=>m+f*(W-2*m)):[m+39,m+39+(W-2*m-78)*.43,m+39+(W-2*m-78)*.74,W-m-19];
+  const sum=["Confidence","Value",wide?"Days Away":"Days","Pull"].map((t,i)=>`<text class="num" id="n${i}" x="${mid[i]}" y="36" text-anchor="middle"></text><text x="${mid[i]}" y="59" text-anchor="middle">${t}</text>`).join("");
+  const half=wide?[25,13,13,16]:[22,11,11,17], ops=["×","÷","="].map((t,i)=>`<text class="op" x="${(mid[i]+half[i]+mid[i+1]-half[i+1])/2}" y="36" text-anchor="middle">${t}</text>`).join("");
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="The pull of the real task on each day as it draws nearer. It stays close to zero for weeks and leaps in the last few days. A level dashed line shows the pull of one more easy article.">
+  <defs><clipPath id="above"><rect x="${x0}" y="${y1-20}" width="${x1-x0}" height="${Y(RIVAL)-y1+20}"/></clipPath></defs>
+  <path class="grid" d="M${m} 76H${W-m}"/><g class="${wide?"":"small"}">${sum}${ops}</g>
+  <text class="head" x="${m}" y="105">${wide?"Pull on Each Day":"Each Day"}</text><text class="head" x="${(b1+b2+bw)/2}" y="105" text-anchor="middle">Now</text>`;
+  for(const p of [0,5,10]) s+=`<text x="${x0-14}" y="${Y(p)+5}" text-anchor="end">${p}</text>`+(p?`<path class="grid" d="M${x0} ${Y(p)}H${x1}"/>`:"");
+  for(const d of [40,30,20,10,1]) s+=`<path class="axis" d="M${X(d)} ${y0}v6"/>`;
+  s+=`<text x="${m}" y="${y0+25}">${wide?"40 Days Away":"40 Days"}</text>`;
+  if(wide) for(const d of [30,20,10]) s+=`<text x="${X(d)}" y="${y0+25}" text-anchor="middle">${d}</text>`;
+  s+=`<text x="${wide?x1:x1+8}" y="${y0+25}" text-anchor="${wide?"middle":"end"}">Today</text>`;
+  s+=`<path class="zone" id="zone" clip-path="url(#above)"/>
+  <path class="rival" d="M${x0} ${Y(RIVAL)}H${b2}"/>
+  <rect class="bar-r" x="${b2}" y="${Y(RIVAL)}" width="${bw}" height="${y0-Y(RIVAL)}" rx="3"/><rect class="bar-t" id="bt" x="${b1}" width="${bw}" rx="3"/>
+  <path class="axis" d="M${x0} ${y0}H${x1}M${b1-6} ${y0}H${b2+bw+6}"/>
+  <text x="${x0+8}" y="${Y(RIVAL)-9}">${wide?"One More Article":"Article"}</text>
+  <path class="curve" id="curve"/><path class="lead" id="lead"/>
+  <text class="own win" id="w1" text-anchor="end" y="${y1+34}"></text><text class="own win" id="w2" text-anchor="end" y="${y1+54}"></text>
+  <text class="head" id="tv" x="${b1+bw/2}" text-anchor="middle"></text><text class="head" x="${b2+bw/2}" y="${Y(RIVAL)-9}" text-anchor="middle">1.9</text>
+  <text x="${b1+bw/2}" y="${y0+25}" text-anchor="middle">Task</text><text x="${b2+bw/2}" y="${y0+25}" text-anchor="middle">Article</text>
+  <circle class="dot" id="dot" r="10"/>
+  <rect id="grab" x="${x0-24}" y="${y1-14}" width="${x1-x0+40}" height="${y0-y1+44}"/>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); shown={...S}; draw(); say(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function draw(){
+  const {X,Y,x0,x1,y0,b1,wide}=G, s=shown, p=pull(s), pts=[];
+  for(let d=DMAX;d>1;d-=d>10?.5:.1) pts.push([X(d),Y(pull(s,d))]); pts.push([x1,Y(pull(s,1))]);
+  const line=pts.map(q=>q[0].toFixed(1)+" "+q[1].toFixed(2)).join("L");
+  el.curve.setAttribute("d","M"+line); el.zone.setAttribute("d",`M${x0} ${y0}L${line}V${y0}Z`);
+  el.dot.setAttribute("cx",X(s.D)); el.dot.setAttribute("cy",Y(p));
+  el.lead.setAttribute("d",`M${X(s.D)+14} ${Y(p)}H${b1-4}`);
+  const h=Math.max(2,y0-Y(p)); el.bt.setAttribute("y",y0-h); el.bt.setAttribute("height",h); el.bt.setAttribute("rx",Math.min(3,h/2));
+  el.bt.classList.toggle("on",lead(S)>0);
+  el.tv.setAttribute("y",y0-h-9); el.tv.textContent=pull(S)<.01?"0.00":show(pull(S));
+  const n=lastDay(S), cross=X(Math.max(1,pull(s,1)/RIVAL));
+  el.w1.textContent=n>0?"Task Wins":""; el.w2.textContent=n>1?`Last ${n} Days`:n?"Today Only":"";
+  for(const w of [el.w1,el.w2]) w.setAttribute("x",cross-(wide?14:10));
+}
+function go(){ cancelAnimationFrame(raf); say(); const a={...shown}, b={...S};
+  if(still.matches){ shown=b; return draw(); }
+  const t0=performance.now(); (function f(t){ const u=clamp((t-t0)/300,0,1), e=u<.5?2*u*u:1-2*(1-u)*(1-u); for(const k in b) shown[k]=a[k]+(b[k]-a[k])*e; draw(); if(u<1) raf=requestAnimationFrame(f); })(t0); }
+function now(){ cancelAnimationFrame(raf); shown={...S}; draw(); say(); }
+function say(){
+  const p=pull(S), T={C:S.C+"%",V:S.V+nb+"of"+nb+"10",D:S.D===1?"Today":days(S.D)};
+  [S.C+"%",S.V,S.D,p<.01?"0.00":show(p)].forEach((t,i)=>el["n"+i].textContent=t);
+  el.n3.classList.toggle("win",lead(S)>0);
+  for(const k in T){ $(k).value=S[k]; $(k+"v").textContent=T[k]; $(k).setAttribute("aria-valuetext",T[k]); }
+  document.querySelectorAll("[data-move]").forEach(b=>{ const k=b.dataset.move, on=S[k]===SMALL[k]; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  const w=words(S); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(s){
+  const p=pull(s), w=lead(s), n=lastDay(s), is=k=>s[k]===SMALL[k]; let h,a,q;
+  if(w<0){
+    h="The Easy Article Wins";
+    a=`Reading one more article pulls ${harder(RIVAL/p)}. `+(n>1?`The task leads only on its last ${days(n)}.`:n?"The task leads only on the day itself.":s.D>1?"Even today the task would lose.":"");
+    if(s.D===1) q=s.C<SMALL.C?"It is near, but it does not feel safe yet. Show a rough version to one safe person.":"It is near and safe, so what holds it back is how little it is worth.";
+    else if(is("V")&&!is("C")) q="Smaller on its own lowers the value, and the pull with it. It pays off when the small step is also safer and nearer.";
+    else if(s.D>=100/s.C) q=`Bring it nearer first. Going from ${days(s.D)} to today makes the pull ${times(s.D)} as strong`+(n<1?`. That is still not enough${s.C<SMALL.C?", so make it safer as well":", because it is worth so little"}.`:s.C<100?`, and full confidence would make it only ${times(100/s.C)} as strong.`:".");
+    else q=`Make it safer first. Full confidence would make the pull ${times(100/s.C)} as strong, and doing it today only ${times(s.D)}.`;
+  } else if(!w){
+    h="The Two Pulls are Level"; a="The real task and one more article both pull with 1.9."; q="A little more confidence or value would tip it to the real task.";
+  } else if(is("C")&&is("V")&&is("D")){
+    h="The Small Task Wins"; a="It is worth less than the big task, and it still pulls with 2.7 against 1.9.";
+    q="This is the real work made smaller, safer and nearer. Together the three moves lift the pull from 0.1 to 2.7.";
+  } else {
+    h="The Real Task Wins"; a=`Next to one more article, the real task pulls ${harder(p/RIVAL)}.`;
+    q=s.D>1?`More than ${days(n)} away, the article would win again. In this sum a far-off task pulls weakly for weeks, then leaps at the end.`
+      :"It wins because it pays today. A big task is rarely that near, so shrink the first step to something you can finish in two to five minutes.";
+  }
+  const l=link("collector","Collector's Fallacy")+link("personas","Customer Profiling")+link("phone","iPhone Screens");
+  return `<h3>${h}</h3><p>${a}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ let m=0; ghost.style.width=readout.offsetWidth+"px"; const seen=new Set();
+  for(const C of [5,15,35,50,90,100]) for(const V of [1,3,8,10]) for(const D of [1,2,3,5,13,40]){ const w=words({C,V,D}); if(seen.has(w)) continue; seen.add(w); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); }
+  ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const n=el.grab, to=e=>{ const x=e.clientX-stage.getBoundingClientRect().left, d=clamp(Math.round(DMAX-(x-G.x0)/(G.x1-G.x0)*(DMAX-1)),1,DMAX); if(d!==S.D){ S.D=d; now(); } };
+  n.addEventListener("pointerdown",e=>{ e.preventDefault(); n.setPointerCapture(e.pointerId); to(e); });
+  n.addEventListener("pointermove",e=>{ if(n.hasPointerCapture(e.pointerId)) to(e); });
+  n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+for(const k of ["C","V","D"]) $(k).addEventListener("input",e=>{ S[k]=+e.target.value; now(); });
+document.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.move; S[k]=S[k]===SMALL[k]?BIG[k]:SMALL[k]; go(); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,BIG); go(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

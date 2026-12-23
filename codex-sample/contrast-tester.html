@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which Colour Pairs Pass</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --go:var(--emerald-light); --stop:var(--error); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --go:var(--emerald); } .btn.is-on{color:var(--surface);} .control .value{color:var(--text);} svg .big,svg .gap{fill:var(--text);} }
+  /* A finger may scroll the page from the drawing, except on the gold-ringed colour. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums lining-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .big{font-family:var(--display);font-weight:500;font-size:34px;fill:var(--hi);}
+  svg .gap{font-weight:700;fill:var(--hi);}
+  svg .good{font-weight:700;fill:var(--go);} svg .bad{font-weight:700;fill:var(--stop);}
+  .mark{fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;} .mark.good{stroke:var(--go);} .mark.bad{stroke:var(--stop);}
+  .panel{stroke:var(--text-muted);stroke-opacity:.45;stroke-width:1;}
+  /* the sample. Its colours are set by the script, because they are the subject */
+  svg .s-normal{font-size:16px;} svg .s-large{font-family:var(--display);font-weight:500;font-size:40px;}
+  .far{fill:var(--go);} .near{fill:var(--stop);} .bed{fill:var(--page);}
+  .lead{fill:none;stroke:var(--text-muted);stroke-opacity:.55;stroke-width:1;}
+  .span{fill:none;stroke:var(--hi);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .dot{stroke:var(--text-muted);stroke-width:1;} .ring{fill:none;stroke-width:2.5;} .ring.t{stroke:var(--hi);} .ring.g{stroke:var(--text);}
+  .row{cursor:pointer;} .row .grab{fill:transparent;} .row.is-text{cursor:ns-resize;touch-action:none;} .row:hover text{fill:var(--text);}
+  .row.is-text .name,.row.is-text .tag{fill:var(--hi);font-weight:700;} .row.is-ground .name,.row.is-ground .tag{fill:var(--text);font-weight:700;}
+  /* controls */
+  .controls{display:grid;grid-template-columns:minmax(0,1fr);}
+  .pair{display:grid;gap:var(--s2) var(--s5);}
+  .pick-head{display:flex;gap:var(--s2);margin-bottom:var(--s1);} .pick-head .value{min-width:0;}
+  .swatches{display:grid;grid-template-columns:repeat(4,1fr);}
+  .sw{position:relative;height:40px;display:grid;place-items:center;}
+  .sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+  .sw span{width:26px;height:26px;border-radius:50%;border:1px solid var(--text-muted);pointer-events:none;outline:2px solid transparent;outline-offset:2px;transition:outline-color var(--t-fast) var(--ease);}
+  .sw input:hover + span{outline-color:var(--accent);} .sw input:checked + span{outline-color:var(--text);} .swatches.t .sw input:checked + span{outline-color:var(--hi);}
+  .sw:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:-1px;border-radius:var(--r-sm);}
+  .btn-row .btn{flex:1 1 auto;}
+  @media (max-width:619px){ #reset{width:100%;} }
+  @media (min-width:620px){
+    .controls{grid-template-columns:1fr auto;} #g-pair{grid-column:1/-1;} .pair{grid-template-columns:1fr 1fr;} #reset{min-width:110px;}
+    .swatches{grid-template-columns:repeat(7,40px);justify-content:space-between;margin:0 -7px;}
+  }
+  @media (min-width:880px){ .swatches{justify-content:start;gap:0 var(--s4);} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Which Colour Pairs Pass</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Pick two colours and a use, and watch whether the gap clears the red zone.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group" id="g-pair"><legend class="control-group-title">The Colours</legend>
+      <div class="pair">
+        <div class="control-pick" role="radiogroup" aria-labelledby="tl"><div class="pick-head"><span class="label" id="tl">Text</span><span class="value" id="tv"></span></div><div class="swatches t" id="ts"></div></div>
+        <div class="control-pick" role="radiogroup" aria-labelledby="gl"><div class="pick-head"><span class="label" id="gl">Ground</span><span class="value" id="gv"></span></div><div class="swatches g" id="gs"></div></div>
+      </div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Use</legend><div class="btn-row">
+      <button class="btn" type="button" data-use="normal">Normal Text</button>
+      <button class="btn" type="button" data-use="large">Large Text</button>
+      <button class="btn" type="button" data-use="control">Controls</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">Levels from WCAG 2.2. Contrast is (lighter + 0.05) ÷ (darker + 0.05) in relative luminance.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { website:"#", compliance:"#", merch:"#", drawing:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #website=abc123;merch=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The colours under test, from light to dark. They are the subject, so they are the same in both colour schemes.
+const C=[["White","#FFFFFF"],["Cream","#F6F1E7"],["Gold","#D69729"],["Emerald","#0F7B53"],["Purple","#431A5B"],["Charcoal","#252027"],["Black","#000000"]]
+  .map(([name,hex])=>({name,hex}));
+// WCAG relative luminance, from 0 for black to 1 for white
+const lin=v=>{ v/=255; return v<=.04045 ? v/12.92 : ((v+.055)/1.055)**2.4; };
+const lum=h=>{ const [r,g,b]=[1,3,5].map(i=>lin(parseInt(h.slice(i,i+2),16))); return .2126*r+.7152*g+.0722*b; };
+C.forEach(c=>c.L=lum(c.hex));
+const ratio=(a,b)=>{ const [x,y]=[C[a].L,C[b].L]; return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
+// The ruler. Equal distance on it is equal contrast, so 1 is the whole way from black to white, which is 21 to 1.
+const far=r=>Math.log(r)/Math.log(21), at=i=>far((C[i].L+.05)/.05);
+const USE={ normal:{need:4.5,t:"Normal Text",w:"normal text"}, large:{need:3,t:"Large Text",w:"large text"}, control:{need:3,t:"Controls",w:"controls"} };
+
+const FIRST={text:3,ground:5,use:"normal"}, S={...FIRST}, D={};
+const nb="\u00A0", $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f1=v=>(+v).toFixed(1);
+const fig=r=>f1(r).replace(/\.0$/,""), to1=r=>fig(r)+nb+"to"+nb+"1";
+let W=0, G, el={}, raf=0;
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=580, m=wide?20:14; let P,V,R,H;
+  const rw=wide?284:W-2*m;
+  if(wide){ P={x:m,y:40,w:W-2*m-rw-24,h:172}; V={x:m,y:240}; R={x:W-m-rw,y:52,h:236}; H=344; }
+  else { P={x:m,y:40,w:W-2*m,h:166}; V={x:m,y:236}; R={x:m,y:362,h:250}; H=R.y+R.h+58; }
+  const o=wide?70:12, X={span:R.x+o,track:R.x+o+14,tw:14,dot:R.x+o+66,name:R.x+o+84}, Y=u=>R.y+(1-u)*R.h;
+  // names keep 28 px apart, and a thin line leads each one to its true place on the ruler
+  const step=28, ys=C.map((c,i)=>Y(at(i)));
+  for(let k=0;k<200;k++) for(let i=0;i<6;i++){ const d=step-(ys[i+1]-ys[i]); if(d>0){ ys[i]-=d/2; ys[i+1]+=d/2; } }
+  const lo=ys[0]-(R.y-6), hi=ys[6]-(R.y+R.h+6); if(lo<0){ ys[0]-=lo; for(let i=1;i<7;i++) ys[i]=Math.max(ys[i],ys[i-1]+step); } if(hi>0){ ys[6]-=hi; for(let i=5;i>=0;i--) ys[i]=Math.min(ys[i],ys[i+1]-step); }
+  G={P,V,R,X,Y,ys,wide};
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Left, a sample in the two chosen colours with its contrast. Right, a ruler of lightness with the seven colours on it and the gap between the chosen two.">
+  <clipPath id="ct"><rect x="${X.track}" y="${R.y}" width="${X.tw}" height="${R.h}" rx="4"/></clipPath><clipPath id="cp"><rect x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8"/></clipPath>
+  <text class="head" id="cap" x="${P.x}" y="${P.y-14}"></text>
+  <rect class="panel" id="panel" x="${P.x+.5}" y="${P.y+.5}" width="${P.w-1}" height="${P.h-1}" rx="8"/><g id="sample" clip-path="url(#cp)"></g>
+  <text class="big" id="big" x="${V.x}" y="${V.y+22}"></text><path class="mark" id="mark"/><text id="ver" x="${P.x+P.w}" text-anchor="end" y="${V.y+16}"></text>
+  <text id="need" x="${V.x}" y="${V.y+54}"></text>
+  <text class="head" x="${X.track}" y="${R.y-26}">Lightness</text>
+  <g clip-path="url(#ct)"><rect class="far" x="${X.track}" y="${R.y}" width="${X.tw}" height="${R.h}"/><rect class="bed" id="bed" x="${X.track}" width="${X.tw}"/><rect class="near" id="near" x="${X.track+4}" width="${X.tw-8}"/></g>
+  <path class="span" id="span"/><text class="gap" id="gap" x="${X.span-10}" text-anchor="end"${wide?"":' display="none"'}></text>`;
+  C.forEach((c,i)=>{ const y=ys[i], ty=Y(at(i)), x0=X.track+X.tw+3;
+    s+=`<g class="row" data-i="${i}"><path class="lead" d="M${x0} ${f1(ty)}h5L${X.dot-20} ${f1(y)}h6"/><rect class="grab" x="${X.dot-22}" y="${f1(y-step/2)}" width="${R.x+rw-X.dot+22}" height="${step}"/>
+    <circle class="dot" cx="${X.dot}" cy="${f1(y)}" r="7.5" fill="${c.hex}"/><circle class="ring" cx="${X.dot}" cy="${f1(y)}" r="11"/>
+    <text class="name" x="${X.name}" y="${f1(y+5)}">${c.name}</text><text class="tag" x="${R.x+rw}" y="${f1(y+5)}" text-anchor="end"></text></g>`; });
+  const ly=R.y+R.h+38, lx=wide?R.x+42:R.x;
+  s+=`<rect class="near" x="${lx}" y="${ly-13}" width="6" height="16" rx="1"/><text x="${lx+14}" y="${ly}">Too Close</text><rect class="far" x="${lx+108}" y="${ly-13}" width="14" height="16" rx="3"/><text x="${lx+130}" y="${ly}">Far Enough</text>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e); el.rows=[...stage.querySelectorAll(".row")];
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+const pen=document.createElement("canvas").getContext("2d");
+function wrapText(t,w,font){ pen.font=font; const out=[]; let l=""; for(const k of t.split(" ")){ const n=l?l+" "+k:k; if(pen.measureText(n).width>w&&l){ out.push(l); l=k; } else l=n; } return [...out,l]; }
+function sample(){
+  const {P}=G, ink=C[S.text].hex, cy=P.y+P.h/2, x=P.x+22;
+  if(S.use==="normal"){ const L=wrapText("Read these lines as you would any page. If they take effort, the two colours sit too close in lightness.",P.w-44,"16px Nunito"), lh=25;
+    return L.map((l,i)=>`<text class="s-normal" x="${x}" y="${f1(cy+5.5+(i-(L.length-1)/2)*lh)}" style="fill:${ink}">${l}</text>`).join(""); }
+  if(S.use==="large") return `<text class="s-large" x="${x}" y="${cy-10}" style="fill:${ink}">Read</text><text class="s-large" x="${x}" y="${cy+34}" style="fill:${ink}">This Line</text>`;
+  // controls with no words. A search box, a slider, a ticked box and a switch
+  const w=P.w-44, a=cy-26, b=cy+32, r=x+w;
+  return `<g fill="none" stroke="${ink}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="${x+1}" y="${a-20}" width="${w-2}" height="40" rx="12"/><circle cx="${x+22}" cy="${a-2}" r="7"/><path d="M${x+27} ${a+3}l6 6"/><path d="M${r-28} ${a-3}l6 6l6 -6"/>
+    <rect x="${x+1}" y="${b-12}" width="24" height="24" rx="5"/><path d="M${x+7} ${b}l5 5l8 -10"/>
+    <rect x="${r-47}" y="${b-12}" width="46" height="24" rx="12"/><circle cx="${r-13}" cy="${b}" r="6" fill="${ink}"/>
+    <path d="M${x+45} ${b}H${r-67}"/><circle cx="${f1(x+45+(w-112)*.4)}" cy="${b}" r="8" fill="${ink}"/></g>`;
+}
+function draw(){
+  const {X,Y,R}=G, a=Y(D.text), b=Y(D.ground), n=D.need*R.h, t=clamp(b-n,R.y,R.y+R.h), u=clamp(b+n,R.y,R.y+R.h);
+  for(const e of [el.bed,el.near]){ e.setAttribute("y",f1(t)); e.setAttribute("height",f1(u-t)); }
+  el.span.setAttribute("d",`M${X.track-4} ${f1(a)}H${X.span}V${f1(b)}H${X.track-4}`);
+  el.gap.setAttribute("y",f1((a+b)/2+5));
+}
+function update(glide){
+  const r=ratio(S.text,S.ground), U=USE[S.use], ok=r>=U.need, {V,P}=G;
+  el.cap.textContent=C[S.text].name+" on "+C[S.ground].name; el.panel.setAttribute("fill",C[S.ground].hex); el.sample.innerHTML=sample();
+  el.big.textContent=to1(r); el.need.textContent=(U.t+(S.use==="control"?" Need ":" Needs ")+to1(U.need)); el.gap.textContent=to1(r);
+  el.ver.textContent=ok?"Passes":"Fails"; el.ver.setAttribute("class",ok?"good":"bad");
+  const vx=P.x+P.w-Math.round(el.ver.getComputedTextLength())-24, vy=V.y+11;
+  el.mark.setAttribute("class","mark "+(ok?"good":"bad")); el.mark.setAttribute("d",ok?`M${vx} ${vy+1}l5 5l10 -12`:`M${vx+1} ${vy-5}l10 10m0 -10l-10 10`);
+  const top=S.use==="control"?"Control":"Text"; $("tl").textContent=top;
+  el.rows.forEach((n,i)=>{ const t=i===S.text, g=i===S.ground; n.setAttribute("class","row"+(t?" is-text":"")+(g?" is-ground":""));
+    n.querySelector(".ring").setAttribute("class","ring"+(t?" t":g?" g":"")); n.querySelector(".tag").textContent=t&&g?"Both":t?top:g?"Ground":""; });
+  $("tv").textContent=C[S.text].name; $("gv").textContent=C[S.ground].name;
+  document.querySelectorAll(".sw input").forEach(n=>n.checked=+n.value===S[n.name]);
+  document.querySelectorAll("[data-use]").forEach(n=>{ const on=n.dataset.use===S.use; n.classList.toggle("is-on",on); n.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+  cancelAnimationFrame(raf); const goal={text:at(S.text),ground:at(S.ground),need:far(U.need)};
+  if(!glide||still.matches){ Object.assign(D,goal); draw(); return; }
+  const from={...D}, t0=performance.now();
+  const go=t=>{ const u=clamp((t-t0)/300,0,1), k=1-(1-u)**3; for(const q in goal) D[q]=from[q]+(goal[q]-from[q])*k; draw(); if(u<1) raf=requestAnimationFrame(go); };
+  raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+const list=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" or "+a[a.length-1];
+function words(){
+  const U=USE[S.use], r=ratio(S.text,S.ground), ok=r>=U.need, t=C[S.text].name, g=C[S.ground].name, few=S.use==="control"?"need":"needs"; let h,p;
+  if(S.text===S.ground){ h=`${t} on ${g} Cannot Be Seen`; p=`Identical colours give 1${nb}to${nb}1, which is no contrast at all.`; }
+  else { h=`${t} on ${g} ${ok?"Passes":"Fails"} for ${U.t}`; p=`It reaches ${to1(r)}, and ${U.w} ${few} at least ${to1(U.need)}.`;
+    if(!ok&&r>=3) p=`It misses ${to1(U.need)}, but would pass for large text and for controls.`;
+    else if(ok&&r<4.5) p+=" It would fail for normal text."; }
+  const pass=C.filter((c,i)=>ratio(i,S.ground)>=U.need).map(c=>c.name.toLowerCase());
+  const q=`On ${g.toLowerCase()}, ${U.w} can be ${list(pass)}.`;
+  const l=(S.use==="control"?link("drawing","Contrast in Drawings"):link("website","Readable Shop Pages"))+link("merch","Contrast on Shirts")+link("compliance","Rules for Online Shops");
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const u in USE) for(let a=0;a<7;a++) for(let b=0;b<7;b++){ Object.assign(S,{text:a,ground:b,use:u}); ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const near=e=>{ const y=e.clientY-stage.getBoundingClientRect().top; return G.ys.reduce((b,v,i)=>Math.abs(v-y)<Math.abs(G.ys[b]-y)?i:b,0); };
+  el.rows.forEach((n,i)=>{
+    n.addEventListener("click",()=>{ if(S.text!==i&&!n.dataset.held){ S.text=i; update(true); } delete n.dataset.held; });
+    n.addEventListener("pointerdown",e=>{ if(e.button||i!==S.text) return; e.preventDefault(); n.setPointerCapture(e.pointerId); n.dataset.held=1; });
+    n.addEventListener("pointermove",e=>{ if(!n.hasPointerCapture(e.pointerId)||!n.dataset.held) return; const v=near(e); if(v!==S.text){ S.text=v; update(true); } });
+    ["pointerup","pointercancel"].forEach(k=>n.addEventListener(k,()=>setTimeout(()=>{ delete n.dataset.held; },0)));
+    n.addEventListener("touchstart",e=>{ if(i===S.text) e.preventDefault(); },{passive:false});
+  });
+}
+for(const [id,key] of [["ts","text"],["gs","ground"]]){
+  $(id).innerHTML=C.map((c,i)=>`<label class="sw" title="${c.name}"><input type="radio" name="${key}" value="${i}" aria-label="${c.name}"><span style="background:${c.hex}"></span></label>`).join("");
+  $(id).addEventListener("change",e=>{ S[key]=+e.target.value; update(true); });
+}
+document.querySelectorAll("[data-use]").forEach(b=>b.addEventListener("click",()=>{ S.use=b.dataset.use; update(true); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,FIRST); update(true); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(()=>{ update(); hold(); });
+</script>
+</body>
+</html>

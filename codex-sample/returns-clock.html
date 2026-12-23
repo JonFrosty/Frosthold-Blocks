@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Returns Clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --used:var(--accent); --spare:var(--purple-700); --shop:var(--emerald); --ink:#252027; }
+  @media (prefers-color-scheme: light){ :root{ --used:var(--purple-700); --spare:var(--purple-lightest); } .btn.is-on{color:var(--surface);} .control .value{color:var(--text);} svg #aft{fill:var(--text);} }
+  /* A finger may scroll the page up and down from the drawing, except on a gold day. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  /* on a phone the names stand between the rows, so a thread passes behind them */
+  svg .halo{paint-order:stroke;stroke:var(--page);stroke-width:6px;stroke-linejoin:round;}
+  .plot{fill:var(--surface);}
+  .grid{stroke:var(--text-muted);stroke-opacity:.16;stroke-width:1;}
+  .used{fill:var(--used);} .spare{fill:var(--spare);} .shop{fill:var(--shop);}
+  svg .on-shop{font-weight:700;fill:#F6F1E7;}
+  .thread{fill:none;stroke:var(--hi);stroke-width:2;stroke-linecap:round;} .tip{fill:var(--hi);}
+  .faint{fill:none;stroke:var(--text-muted);stroke-opacity:.55;stroke-width:1.5;stroke-dasharray:1 5;stroke-linecap:round;}
+  .late{fill:none;stroke:var(--text-muted);stroke-width:2;stroke-dasharray:1 6;stroke-linecap:round;}
+  .row[data-drag]{cursor:ew-resize;} .row .area{fill:transparent;}
+  .day{touch-action:none;} .day .grab{fill:transparent;}
+  .day .knob{fill:var(--hi);stroke:var(--page);stroke-width:2;transition:r var(--t-fast) var(--ease);}
+  .row:hover .knob,.row.is-held .knob{r:17px;}
+  svg .num{font-weight:700;fill:var(--ink);text-anchor:middle;pointer-events:none;}
+  .due{fill:var(--page);stroke:var(--emerald-light);stroke-width:2;} svg .due-num{font-weight:700;fill:var(--text);text-anchor:middle;}
+  [hidden]{display:none;}
+  /* controls. The item, the three days, then reset */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .days{display:grid;}
+  .days .control{display:grid;grid-template-columns:82px 1fr 56px;}
+  .days input{width:100%;min-width:0;height:40px;} .days .value{min-width:0;text-align:right;white-space:nowrap;}
+  .days input:focus-visible{outline-offset:-4px;}
+  .days input:disabled{opacity:.35;cursor:default;} .control:has(input:disabled) label,.control:has(input:disabled) .value{color:var(--text-muted);}
+  #reset{width:100%;}
+  .item .btn{flex:1 1 0;padding-left:var(--s1);padding-right:var(--s1);white-space:nowrap;}
+  @media (min-width:620px){
+    .controls{grid-template-columns:auto 1fr auto;} #reset{min-width:80px;}
+    .item{flex-direction:column;flex-wrap:nowrap;padding-top:var(--s2);} .item .btn{flex:0 0 auto;padding-left:var(--s3);padding-right:var(--s3);}
+    .solo{padding-top:var(--s2);}
+  }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">The Returns Clock</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the three gold days along the timeline, and watch each one start the next clock.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Item</legend><div class="btn-row item">
+      <button class="btn" type="button" data-item="standard">Standard Design</button>
+      <button class="btn" type="button" data-item="named">Customer’s Name</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Days</legend><div class="days">
+      <div class="control"><label for="a">Arrives</label><input type="range" id="a" min="1" max="30" step="1"><output class="value" id="av" for="a"></output></div>
+      <div class="control"><label for="c">Cancels</label><input type="range" id="c" min="0" max="20" step="1"><output class="value" id="cv" for="c"></output></div>
+      <div class="control"><label for="b">Sent Back</label><input type="range" id="b" min="0" max="14" step="1"><output class="value" id="bv" for="b"></output></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend><div class="solo">
+      <button class="btn" id="reset" type="button">Reset</button>
+    </div></fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">UK rules checked on 12 December 2026. Not legal advice. The days are an example.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { customerService:"#", website:"#", shopTools:"#", financialModel:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #website=abc123;shopTools=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The rules, in days. Everything else in the drawing is added up from these.
+const DELIVER=30;   // delivery is due within 30 days of the order, unless the customer agreed otherwise
+const CANCEL=14;    // to cancel, from the day the last parcel arrives
+const SEND=14;      // to send it back, from the day the customer cancels
+const REFUND=14;    // to refund, from the goods or proof of posting, whichever is first
+const REJECT=30;    // a faulty item, full refund, from delivery
+const LATE=6;       // how far past the end of the window the cancel day may be dragged
+const END=DELIVER+CANCEL+SEND+REFUND+2;
+// a is the day the last parcel arrives. c and b are counted from the day before them in the chain,
+// so that moving one day carries the later ones with it.
+const FIRST={item:"standard",a:10,c:8,b:6}, S={...FIRST};
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f1=v=>(+v).toFixed(1), nb="\u00A0";
+const day=d=>"Day"+nb+d, days=n=>n+nb+(n===1?"day":"days");
+// What the rules give for the days chosen
+function sums(){ const std=S.item==="standard", cancel=S.a+S.c, inTime=std&&S.c<=CANCEL, back=cancel+S.b;
+  return {std,inTime,cancel,back,last:S.a+CANCEL,sendBy:cancel+SEND,refundBy:back+REFUND,reject:S.a+REJECT}; }
+let W=0,G,el={};
+
+/* ---------- Layout ---------- */
+const ROWS=[["Delivery","a"],["Cancelling","c"],["Sending Back","b"],["Refund"],["If Faulty"]];
+function build(){
+  W=stage.clientWidth; const wide=W>=540, m=wide?20:14, col=wide?(W>=900?190:152):0, bh=26, pitch=wide?52:72, top=wide?44:68;
+  const x0=m+col+(wide?0:12), x1=W-m-(wide?10:12), u=(x1-x0)/END, X=d=>x0+d*u, y=i=>top+i*pitch, foot=y(4)+bh+(wide?18:12);
+  const H=foot+(wide?34:56); G={wide,bh,X,u,y,x0,x1};
+  const px=x0-10, pw=x1-x0+20;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A timeline of one online order in five rows, delivery, cancelling, sending back, refund and faulty goods. The day chosen in one row starts the clock in the next.">
+  <defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" x2="1"><stop offset="0" stop-color="var(--shop)" stop-opacity=".75"/><stop offset="1" stop-color="var(--shop)" stop-opacity=".1"/></linearGradient>
+  <clipPath id="cf"><rect x="${px}" y="${y(4)}" width="${pw}" height="${bh}" rx="8"/></clipPath></defs>`;
+  // key
+  const kx=wide?px:m;
+  s+=`<rect class="used" x="${kx}" y="13" width="14" height="14" rx="3"/><text x="${kx+22}" y="25">Days Used</text><rect class="spare" x="${kx+112}" y="13" width="14" height="14" rx="3"/><text x="${kx+134}" y="25">Days to Spare</text>`;
+  for(let i=0;i<5;i++) s+=`<rect class="plot" x="${px}" y="${y(i)}" width="${pw}" height="${bh}" rx="8"/>`;
+  for(let d=0;d<=70;d+=10) s+=`<path class="grid" d="M${f1(X(d))} ${y(0)}V${foot}"/><text x="${f1(X(d))}" y="${foot+17}" text-anchor="middle">${d}</text>`;
+  s+= wide?`<text x="${m}" y="${foot+17}">Days Since Order</text>`:`<text x="${W/2}" y="${foot+41}" text-anchor="middle">Days Since the Order</text>`;
+  s+=`<path class="faint" id="fromA"/><path class="thread" id="threads"/><path class="tip" id="tips"/>`;
+  ROWS.forEach(([name,k],i)=>{ const Y=y(i), h=wide?"":" halo";
+    s+= wide?`<text class="head" x="${m}" y="${Y+9}">${name}</text><text id="d${i}" x="${m}" y="${Y+29}"></text>`
+            :`<text class="head${h}" x="${m}" y="${Y-14}">${name}</text><text class="${h}" id="d${i}" x="${W-m}" y="${Y-14}" text-anchor="end"></text>`;
+    s+=`<g class="row"${k?` data-drag="${k}"`:""} id="r${i}">`;
+    if(i<3) s+=`<path class="used" id="u${i}"/><path class="spare" id="s${i}"/>`;
+    if(i===1) s+=`<path class="late" id="late"/>`;
+    if(i===3) s+=`<path class="shop" id="shop"/><g id="due"><circle class="due" r="15"/><text class="due-num" y="5"></text></g>`;
+    if(i===4) s+=`<g clip-path="url(#cf)"><rect id="after" y="${Y}" height="${bh}" fill="url(#fade)"/></g><path class="shop" id="rej"/><text class="on-shop" id="rejt" y="${Y+18}" text-anchor="middle">${wide?"Full Refund":"Refund"}</text><text class="on-shop" id="aft" y="${Y+18}" text-anchor="middle">Up to 6 Years</text>`;
+    if(k) s+=`<rect class="area" x="${px}" y="${Y-4}" width="${pw}" height="${bh+8}"/><g class="day" id="k${k}"><circle class="grab" r="22"/><circle class="knob" r="15"/><text class="num" y="5"></text></g>`;
+    s+=`</g>`; });
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+// One cell for each day, so that the days can be counted
+function cells(i,from,to){ const {X,y,bh,wide}=G, g=wide?.75:.4; let d=""; for(let n=from;n<to;n++) d+=`M${(X(n)+g).toFixed(2)} ${y(i)}H${(X(n+1)-g).toFixed(2)}V${y(i)+bh}H${(X(n)+g).toFixed(2)}Z`; return d; }
+const show=(e,on)=>e.toggleAttribute("hidden",!on);
+function update(){
+  const R=sums(), {X,y,bh,x1,u}=G, put=(e,d,i,n=d)=>{ e.setAttribute("transform",`translate(${f1(X(d))} ${y(i)+bh/2})`); e.querySelector("text").textContent=n; };
+  el.u0.setAttribute("d",cells(0,0,S.a)); el.s0.setAttribute("d",cells(0,S.a,DELIVER)); put(el.ka,S.a,0);
+  const mid=Math.min(R.cancel,R.last);
+  el.u1.setAttribute("d",R.std?cells(1,S.a,mid):""); el.s1.setAttribute("d",R.std?cells(1,mid,R.last):"");
+  el.late.setAttribute("d",R.std&&!R.inTime?`M${f1(X(R.last)+6)} ${y(1)+bh/2}H${f1(X(R.cancel)-18)}`:"");
+  show(el.kc,R.std); put(el.kc,R.cancel,1);
+  el.u2.setAttribute("d",R.inTime?cells(2,R.cancel,R.back):""); el.s2.setAttribute("d",R.inTime?cells(2,R.back,R.sendBy):"");
+  show(el.kb,R.inTime); put(el.kb,R.back,2);
+  el.shop.setAttribute("d",R.inTime?cells(3,R.back,R.refundBy):""); show(el.due,R.inTime); put(el.due,R.refundBy,3);
+  // faulty goods. The first 30 days, then on past the edge of the drawing
+  el.rej.setAttribute("d",`M${f1(X(S.a)+.75)} ${y(4)}H${f1(X(R.reject)-.75)}v${bh}H${f1(X(S.a)+.75)}Z`); el.rejt.setAttribute("x",f1(X(S.a+REJECT/2)));
+  const ax=X(R.reject), aw=x1+10-ax; el.after.setAttribute("x",f1(ax+.75)); el.after.setAttribute("width",f1(aw)); el.fade.setAttribute("x1",ax); el.fade.setAttribute("x2",x1+10);
+  show(el.aft,aw>112); el.aft.setAttribute("x",f1(ax+aw/2));
+  // the threads, from the day chosen in one row to the clock it starts in the next
+  const from=[]; if(R.std) from.push([S.a,0]); if(R.inTime) from.push([R.cancel,1],[R.back,2]);
+  el.threads.setAttribute("d",from.map(([d,i])=>`M${f1(X(d))} ${y(i)+bh/2+17}V${y(i+1)-6}`).join(""));
+  el.tips.setAttribute("d",from.map(([d,i])=>`M${f1(X(d))} ${y(i+1)-1}l-4.5 -8h9z`).join(""));
+  el.fromA.setAttribute("d",`M${f1(X(S.a))} ${R.std?y(1)+bh+4:y(0)+bh+6}V${y(4)-4}`);
+  const never="Never Starts";
+  [`Due by ${day(DELIVER)}`, !R.std?"Probably No Right":R.inTime?`Until ${day(R.last)}`:`Ended on ${day(R.last)}`, R.inTime?`Until ${day(R.sendBy)}`:never, R.inTime?`Due by ${day(R.refundBy)}`:never, `Refund to ${day(R.reject)}`]
+    .forEach((t,i)=>el["d"+i].textContent=t);
+  for(const [k,v,on,rel] of [["a",S.a,true,"after the order"],["c",R.cancel,R.std,"after it arrives"],["b",R.back,R.inTime,"after cancelling"]]){
+    const n=$(k); n.value=S[k]; n.disabled=!on; $(k+"v").textContent=on?day(v):"Never"; n.setAttribute("aria-valuetext",on?`Day ${v}, ${days(S[k])} ${rel}`:"Never"); }
+  document.querySelectorAll("[data-item]").forEach(b=>{ const on=b.dataset.item===S.item; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const R=sums(); let h,p,q,l;
+  if(!R.std){
+    h="No Change of Mind, but Faults Still Count";
+    p="A garment with the customer’s own name probably cannot be cancelled, but this is not settled in law. Shoppers must be told before paying. Printing to order is not enough.";
+    q=`If it is faulty, the customer can ask for a full refund until ${day(R.reject)}, like any item.`;
+    l=link("website","Read about Product Pages")+link("shopTools","See What the Printer Covers");
+  } else if(!R.inTime){
+    h=`The Right to Cancel Ended on ${day(R.last)}`;
+    p=`The customer cancelled on ${day(R.cancel)}, which is ${days(S.c-CANCEL)} too late, so no other clock starts. If the shop never explained the right, the 14 days can stretch by up to 12 months.`;
+    q=`A fault is a different matter. The customer can ask for a full refund until ${day(R.reject)}.`;
+    l=link("customerService","Read about Customer Replies")+link("website","Read about Product Pages");
+  } else {
+    const left=CANCEL-S.c;
+    h=`The Refund is Due by ${day(R.refundBy)}`;
+    p=`The last parcel arrived on ${day(S.a)}, so the right to cancel ends on ${day(R.last)}. The customer cancelled on ${day(R.cancel)}, ${left?`with ${days(left)} to spare`:"the last day allowed"}, and has until ${day(R.sendBy)} to send it back.`;
+    q=`Proof of posting on ${day(R.back)} starts the shop’s 14 days, even before the goods are back.`;
+    l=link("customerService","Read about Customer Replies")+link("financialModel","See Where the Cost is Counted");
+  }
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const t of [{item:"named",a:30},{item:"standard",a:30,c:20},{item:"standard",a:30,c:15},{item:"standard",a:30,c:0,b:14},{item:"standard",a:30,c:4,b:14},{item:"standard",a:30,c:14,b:14}]){
+    Object.assign(S,t); ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const LIMIT={a:[1,DELIVER],c:[0,CANCEL+LATE],b:[0,SEND]};
+const base=k=>k==="a"?0:k==="c"?S.a:S.a+S.c;                       // the day this one is counted from
+function wire(){
+  stage.querySelectorAll("[data-drag]").forEach(n=>{ const k=n.dataset.drag; let off=0;
+    const at=e=>(e.clientX-stage.getBoundingClientRect().left-G.X(0))/G.u;
+    const set=v=>{ const s=clamp(Math.round(v-base(k)),...LIMIT[k]); if(s!==S[k]){ S[k]=s; update(); } };
+    n.addEventListener("pointerdown",e=>{ if(e.button||$(k).disabled) return; e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add("is-held");
+      off=e.target.closest(".day")?at(e)-base(k)-S[k]:0; set(at(e)-off); });   // take hold of the day, or bring it to the hand
+    n.addEventListener("pointermove",e=>{ if(n.hasPointerCapture(e.pointerId)) set(at(e)-off); });
+    ["pointerup","pointercancel"].forEach(t=>n.addEventListener(t,()=>n.classList.remove("is-held")));
+    n.querySelector(".day").addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+  });
+}
+for(const k of ["a","c","b"]) $(k).addEventListener("input",e=>{ S[k]=+e.target.value; update(); });
+document.querySelectorAll("[data-item]").forEach(b=>b.addEventListener("click",()=>{ S.item=b.dataset.item; update(); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,FIRST); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

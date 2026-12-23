@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How New Shares Change Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --inv:var(--emerald-light); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --inv:var(--emerald); } .btn.is-on{color:var(--surface);} }
+  /* A finger may scroll the page from the drawing, except on the gold handle. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .big{font-family:var(--display);font-weight:500;font-size:22px;fill:var(--text);font-variant-numeric:lining-nums;}
+  .plot{fill:var(--surface);}
+  .f{fill:var(--accent);} .i{fill:var(--inv);}
+  .mark{stroke:var(--page);stroke-width:2;} .stem{stroke:var(--text-muted);stroke-width:1.5;}
+  .rule{stroke:var(--surface-raised);stroke-width:1;}
+  .issue{cursor:ew-resize;} .issue .area,.issue .grab{fill:transparent;}
+  .handle{touch-action:none;}
+  .knob{fill:var(--hi);stroke:var(--surface);stroke-width:2;transition:r var(--t-fast) var(--ease);}
+  .line{stroke:var(--hi);stroke-width:2;}
+  .issue:hover .knob,.issue.is-held .knob{r:11px;}
+  /* a power is a ring when it is not held, and a filled disc with a tick when it is */
+  .lamp circle{fill:transparent;stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1.5;transition:fill var(--t-mid) var(--ease);}
+  .lamp path{fill:none;stroke:var(--page);stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;opacity:0;}
+  .lamp.on circle{stroke:none;} .lamp.on path{opacity:1;}
+  .lamp.lf.on circle{fill:var(--accent);} .lamp.li.on circle{fill:var(--inv);}
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  /* controls. Three groups in one row from 620 px, and the slider takes the spare width */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s2);}
+  .control .value{min-width:0;text-align:right;}
+  .slide{grid-column:1/-1;display:flex;align-items:center;gap:var(--s2);}
+  #n{flex:1;width:0;min-width:0;height:40px;}
+  .step{width:40px;padding:0;flex:none;}
+  .btn-row{grid-column:1/-1;flex-wrap:nowrap;} .btn-row .btn{flex:1 1 0;}
+  #reset{grid-column:1/-1;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto auto;} .btn-row .btn{min-width:58px;padding-left:var(--s2);padding-right:var(--s2);} }
+  @media (max-width:619px){ #reset{grid-column:auto;min-width:110px;} #c-reset{align-items:center;} }
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">How New Shares Change Control</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Issue new shares to the investor, and watch the founder's slice shrink.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The New Shares</legend>
+      <div class="control"><label for="n">Issued to the Investor</label><output class="value" id="nv" for="n"></output>
+        <div class="slide"><button class="btn step" type="button" data-by="-1" aria-label="One share fewer">&minus;</button><input type="range" id="n" min="0" max="100" step="1"><button class="btn step" type="button" data-by="1" aria-label="One share more">+</button></div></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Turning Points</legend>
+      <div class="control"><span class="label" id="jl">Investor Holds Exactly</span><div class="btn-row" role="group" aria-labelledby="jl">
+        <button class="btn" type="button" data-n="10">25%</button>
+        <button class="btn" type="button" data-n="30">50%</button>
+        <button class="btn" type="button" data-n="90">75%</button>
+      </div></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <div class="control" id="c-reset"><span class="label">Start Again</span><button class="btn" id="reset" type="button">Reset</button></div>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">Example company, one vote a share. Rules checked 12&nbsp;December 2026. Not legal advice.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { financialModel:"#", crowdfunding:"#", funding:"#", notices:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #funding=abc123;notices=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The example. 30 shares were chosen so that 10, 30 and 90 new ones land exactly on 25%, 50% and 75%.
+const OWN=30, MAX=100;
+// What a holding can do. The test takes the holder's shares and all the shares, in whole numbers, so nothing is lost to rounding.
+const POWERS=[
+  { at:"At Least 75%", name:"Pass a Special Resolution",   has:(s,all)=>s*100>=all*75 },
+  { at:"Over 50%",     name:"Pass an Ordinary Resolution", has:(s,all)=>s*100>all*50 },
+  { at:"Over 25%",     name:"Block a Special Resolution",  has:(s,all)=>s*100>all*25 },
+  { at:"At Least 10%", name:"Demand an Audit",             has:(s,all)=>s*100>=all*10 },
+  { at:"At Least 5%",  name:"Call a General Meeting",      has:(s,all)=>s*100>=all*5 }
+];
+const S={n:0}, D={n:0};                               // S is what was asked for, D is what is drawn while it glides there
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)"), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f1=v=>(+v).toFixed(1);
+const pct=(s,all)=>String(+(100*s/all).toFixed(1))+"%", shares=n=>n+(n===1?" Share":" Shares");
+let W=0, G, el={}, raf=0;
+
+/* ---------- Layout ---------- */
+function build(){
+  if(stage.clientWidth<200) return;                   // not laid out yet. The observer below calls again
+  W=stage.clientWidth; const wide=W>=460, m=wide?16:10, w=W-2*m, R=W-m, rows=wide?5:10, pad=wide?9:8, gap=wide?10:6;
+  const fc=OWN/rows, cols=fc+MAX/rows, tail=wide?24:22;                        // room for the handle past the last column
+  const cell=(w-2*pad-gap-tail)/(cols+.8), P={x:m,y:wide?38:60,w,h:rows*cell+2*pad}, side=cell*.8;
+  const X0=P.x+pad+fc*cell+gap, tx=i=>i<OWN?P.x+pad+Math.floor(i/rows)*cell:X0+Math.floor((i-OWN)/rows)*cell, ty=i=>P.y+pad+(i%rows)*cell;
+  const B={y:P.y+P.h+(wide?40:46),h:wide?30:30}, ly=B.y+B.h+26, T={y:ly+(wide?35:40),row:wide?24:50};
+  const cI=wide?R-34:R-30, cF=wide?cI-86:cI-76, H=T.y+12+T.row*POWERS.length+(wide?10:6);
+  G={P,B,cell,X0,rows,m,w,R,wide,knobX:n=>X0+(n/rows+.8)*cell+(wide?13:12)};
+  let toks=""; for(let i=0;i<OWN+MAX;i++) toks+=`<rect class="${i<OWN?"f":"i"}" x="${f1(tx(i)+cell*.1)}" y="${f1(ty(i)+cell*.1)}" width="${f1(side)}" height="${f1(side)}" rx="${f1(side*.22)}"/>`;
+  let s=`<svg viewBox="0 0 ${W} ${f1(H)}" width="${W}" height="${f1(H)}" role="img" aria-label="Above, every share in the company as a square. Below, the same shares as slices of 100 per cent. Then a table of what the founder and the investor can each do with their slice.">
+  <clipPath id="cb"><rect x="${m}" y="${B.y}" width="${w}" height="${B.h}" rx="8"/></clipPath>
+  <rect class="plot" x="${P.x}" y="${P.y}" width="${P.w}" height="${f1(P.h)}" rx="8"/>`;
+  // Shares, counted
+  s+= wide?`<text class="big" x="${m}" y="28">The Founder Has ${OWN} Shares</text><text class="big" id="ic" x="${R}" y="28" text-anchor="end"></text>`
+          :`<text class="head" x="${m}" y="24">Founder</text><text class="big" x="${m}" y="49">${OWN} Shares</text><text class="head" x="${R}" y="24" text-anchor="end">Investor</text><text class="big" id="ic" x="${R}" y="49" text-anchor="end"></text>`;
+  const free=G.knobX(0)+(wide?24:20);
+  s+=`<g class="issue" id="issue"><g id="toks">${toks}</g><g id="hint">${(wide?["Drag to Issue New Shares"]:["Drag to Issue","New Shares"]).map((t,k,a)=>`<text x="${f1(free)}" y="${f1(P.y+P.h/2+5+(k-(a.length-1)/2)*22)}">${t}</text>`).join("")}</g>
+  <rect class="area" x="${P.x}" y="${P.y}" width="${P.w}" height="${f1(P.h)}"/><g class="handle" id="knob"><path class="line" d="M0 ${f1(-P.h/2)}V${f1(P.h/2)}"/><circle class="grab" r="22"/><circle class="knob" r="9"/></g></g>`;
+  // Shares, as slices of the whole
+  s+=`<text class="big" id="fp" x="${m}" y="${f1(B.y-11)}"></text><text class="big" id="ip" x="${R}" y="${f1(B.y-11)}" text-anchor="end"></text>
+  <g clip-path="url(#cb)"><rect class="i" x="${m}" y="${f1(B.y)}" width="${w}" height="${B.h}"/><rect class="f" id="fb" x="${m}" y="${f1(B.y)}" height="${B.h}"/><rect class="edge" id="edge" y="${f1(B.y)}" width="3" height="${B.h}" fill="var(--page)"/></g>`;
+  // The three marks. Each is read from the left for the founder and from the right for the investor
+  for(const v of [25,50,75]){ const x=m+w*v/100, u=wide?"%":"";
+    s+=`<path class="stem" d="M${f1(x)} ${f1(B.y+B.h+5)}V${f1(ly+4)}"/><text x="${f1(x-7)}" y="${f1(ly)}" text-anchor="end">${v}${u}</text><text x="${f1(x+7)}" y="${f1(ly)}">${100-v}${u}</text>`; }
+  // Powers
+  s+=`<text class="head" x="${m}" y="${f1(T.y)}">${wide?"What Each Can Do Alone":"Powers"}</text><text class="head" x="${cF}" y="${f1(T.y)}" text-anchor="middle">Founder</text><text class="head" x="${cI}" y="${f1(T.y)}" text-anchor="middle">Investor</text>`;
+  POWERS.forEach((p,k)=>{ const top=T.y+12+k*T.row, mid=wide?top+T.row/2:top+36, base=wide?mid+5:top+19;
+    s+=`<path class="rule" d="M${m} ${f1(top)}H${R}"/>`;
+    s+= wide?`<text x="${m}" y="${f1(base)}">${p.at}</text><text class="head" x="${m+112}" y="${f1(base)}">${p.name}</text>`
+            :`<text class="head" x="${m}" y="${f1(base)}">${p.name}</text><text x="${m}" y="${f1(base+22)}">${p.at}</text>`;
+    for(const [c,x] of [["lf",cF],["li",cI]]) s+=`<g class="lamp ${c}" transform="translate(${f1(x)} ${f1(mid)})"><circle r="8.5"/><path d="M-3.8 .3l2.7 2.8l4.9 -5.6"/></g>`; });
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  el.t=[...el.toks.children]; el.lf=[...stage.querySelectorAll(".lf")]; el.li=[...stage.querySelectorAll(".li")];
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function draw(){
+  const {P,B,m,w}=G, n=Math.round(D.n), x=m+w*OWN/(OWN+D.n);
+  el.t.forEach((e,i)=>e.setAttribute("visibility",i<OWN+n?"visible":"hidden"));
+  el.knob.setAttribute("transform",`translate(${f1(G.knobX(D.n))} ${f1(P.y+P.h/2)})`);
+  el.hint.setAttribute("visibility",n?"hidden":"visible");
+  el.fb.setAttribute("width",f1(x-m)); el.edge.setAttribute("x",f1(x-1.5)); el.edge.setAttribute("visibility",D.n?"visible":"hidden");
+}
+function update(glide){
+  const n=S.n, all=OWN+n;
+  el.ic.textContent=G.wide?(n?`The Investor Has ${n}`:"The Investor Has None"):(n?shares(n):"None");
+  el.fp.textContent=(G.wide?"Founder's Slice ":"")+pct(OWN,all); el.ip.textContent=(G.wide?"Investor's Slice ":"")+pct(n,all);
+  POWERS.forEach((p,k)=>{ el.lf[k].classList.toggle("on",p.has(OWN,all)); el.li[k].classList.toggle("on",p.has(n,all)); });
+  $("n").value=n; $("nv").textContent=n; $("n").setAttribute("aria-valuetext",`${n} new ${n===1?"share":"shares"}, founder ${pct(OWN,all)}, investor ${pct(n,all)}`);
+  document.querySelectorAll("[data-n]").forEach(b=>{ const on=+b.dataset.n===n; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  const h=words(); if(readout.dataset.w!==h){ readout.dataset.w=h; readout.innerHTML=h; }
+  cancelAnimationFrame(raf);
+  if(!glide||still.matches){ D.n=n; draw(); return; }
+  const from=D.n, t0=performance.now();
+  const go=t=>{ const u=clamp((t-t0)/300,0,1); D.n=from+(n-from)*(1-(1-u)**3); draw(); if(u<1) raf=requestAnimationFrame(go); };
+  raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const n=S.n, all=OWN+n, i=100*n, at=v=>i-v*all;     // at(25) is 0 at exactly 25%, and more than 0 above it
+  let h, q, k=["notices","Before You Show an Investor a Document"];
+  let p=`The founder still has ${OWN} shares, now out of ${all}. That is ${pct(OWN,all)}, where it was 100%.`;
+  if(!n){ h="The Founder Decides Everything"; p=`The founder holds all ${OWN} shares, so every formal vote, or resolution, is theirs.`;
+    q="The money for new shares goes to the company, and not to the founder."; k=["crowdfunding","Read about Crowdfunding"]; }
+  else if(at(5)<0){ h="A Small Slice for the Investor"; q="The founder can still pass every resolution alone."; k=["crowdfunding","Read about Crowdfunding"]; }
+  else if(at(10)<0){ h="The Investor Can Call a General Meeting"; q="The founder can still pass every resolution alone."; k=["crowdfunding","Read about Crowdfunding"]; }
+  else if(at(25)<0){ h="The Investor Can Demand an Audit"; q="The founder has at least 75%, so they can still pass every resolution alone."; }
+  else if(at(25)===0){ h="Exactly 25% Cannot Block"; q="The founder's 75% still passes a special resolution. Now add one more share."; }
+  else if(at(50)<0){ h="The Investor Can Block a Special Resolution"; q="The founder now needs the investor's vote to change the company's rulebook."; }
+  else if(at(50)===0){ h="At Exactly Half, Neither Can Decide Alone"; q="An ordinary resolution needs more than half, so each of them now needs the other."; k=["funding","Compare Ways to Fund the Work"]; }
+  else if(at(75)<0){ h="The Investor Can Pass an Ordinary Resolution"; q="The founder sold nothing and lost the majority, but can still block a special one."; k=["funding","Compare Ways to Fund the Work"]; }
+  else if(at(75)===0){ h="The Investor Can Now Pass Every Resolution"; q="The founder has exactly 25%, which is not enough to block a special resolution."; k=["funding","Compare Ways to Fund the Work"]; }
+  else { h="The Investor Can Pass Every Resolution"; q="The founder cannot block one, unless a written agreement gives them that power."; k=["funding","Compare Ways to Fund the Work"]; }
+  const l=link(...k)+link("financialModel","See the Financial Model");
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep=S.n; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(S.n=0;S.n<=MAX;S.n++){ ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  S.n=keep; ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function set(v,glide){ const n=clamp(Math.round(v),0,MAX); if(n!==S.n){ S.n=n; update(glide); } }
+function wire(){
+  const g=el.issue, level=e=>(e.clientX-stage.getBoundingClientRect().left-G.knobX(0))/G.cell*G.rows; let off=0;
+  g.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add("is-held");
+    off=e.target.closest("#knob")?level(e)-S.n:0; set(level(e)-off); });      // take hold of the handle, or bring it to the hand
+  g.addEventListener("pointermove",e=>{ if(g.hasPointerCapture(e.pointerId)) set(level(e)-off); });
+  ["pointerup","pointercancel"].forEach(k=>g.addEventListener(k,()=>g.classList.remove("is-held")));
+  el.knob.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+$("n").addEventListener("input",e=>set(+e.target.value));
+document.querySelectorAll("[data-by]").forEach(b=>b.addEventListener("click",()=>set(S.n+ +b.dataset.by,true)));
+document.querySelectorAll("[data-n]").forEach(b=>b.addEventListener("click",()=>set(+b.dataset.n,true)));
+$("reset").addEventListener("click",()=>set(0,true));
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>
