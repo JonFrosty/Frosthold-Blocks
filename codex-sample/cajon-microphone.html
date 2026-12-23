@@ -142,7 +142,7 @@ let W=0, G, el={}, playing=!still, clock=.62, last=0, STOPS=[], hand=null;
 function build(){
   W=stage.clientWidth; const small=W<460, back=small?22:25, far=small?35:45, mk=small?1.3:1, len=14.5*mk;
   const tilt=small?55:35, tail=len*Math.cos(tilt*Math.PI/180);
-  const need=back+len+DEEP+far+tail+(small?4.5:5), s=Math.min(small?9:5.2,(W-(small?14:20))/need), x0=(W-need*s)/2+(back+len+(small?1:2.5))*s;
+  const need=back+len+DEEP+far+tail+(small?4.5:5), s=Math.min(small?9:W<810?4.75:5.2,(W-(small?14:20))/need), x0=(W-need*s)/2+(back+len+(small?1:2.5))*s;
   const floor=Math.round(62*s), X=p=>x0+p*s, Y=y=>floor-y*s;
   STOPS=[]; for(let p=-back;p<=5;p++) STOPS.push(p); for(let p=9;p<=22;p++) STOPS.push(p); for(let p=DEEP+5;p<=DEEP+far;p++) STOPS.push(p);
   S.p=near(S.p);
