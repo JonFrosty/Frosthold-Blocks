@@ -7,11 +7,11 @@ Every HTML file in this folder is one interactive diagram. Each is embedded in a
 1. One idea for each block. The reader changes one or two things and sees the effect at once.
 2. Link `shared.css` and use its classes and variables. Shared classes are added to `shared.css`, and its existing rules are not changed, because every diagram depends on them. Put anything that only your diagram needs in a `<style>` tag in your own file, and use only the variables from `shared.css` for colour, type, space and motion. No other colours.
 3. Fonts load as in the other blocks of this repository: Google Fonts, Alegreya 500 and 700, Nunito 400 and 700.
-4. Structure of every file, in this order: `<section class="block">`, a `.block-head` with `.block-title` (title case, "&" in place of "and") and a `.block-hint` (one short sentence that says what to do, such as "Drag the microphone."), the `.stage`, the `.controls`, the `.readout` (says in plain words what the drawing shows now, and changes as the reader acts), and a `.source` line.
+4. Structure of every file, in this order: `<section class="block">`, a `.block-head` with `.block-title` (title case, "&" in place of "and"), the `.stage`, a `.block-guide` (one sentence that says what to do and what to watch, as in rule 18), the `.controls`, the `.readout` (says in plain words what the drawing shows now, and changes as the reader acts), and a `.source` line.
 5. Text. British spelling. Sentence case in sentences, title case in titles and labels. No colon or semicolon inside a sentence, no em dash, no emoji. Smallest text is 15 px. Numbers with units and a space, such as 6 dB and 250 Hz.
 6. Colour use. Purple leads (`--accent` for titles, purple fills for the main shapes), emerald supports, gold is a highlight only (the one thing the reader should look at, and the slider thumb). `--error` only for a real fault state such as feedback.
 7. Size. The block must look right from 340 px wide (iPhone) to 1 100 px wide, with no scroll bar inside it at the height you state. Report the height in px that the Notion embed needs at 340, 700 and 1 100 px wide.
-8. Height in Notion. At 704 px wide the block is no taller than 900 px in any state, with the longest read-out text and with the article links drawn. Notion shows an embed 704 px wide and will not make it taller than 930 px (seen on 22 December 2026), so a taller block gets a scroll bar inside it.
+8. Height in Notion. At 704 px wide the block is no taller than 930 px in any state, with the longest read-out text and with the article links drawn. Notion shows an embed 704 px wide on a standard page and will not make it taller than 930 px (seen on 22 December 2026), so a taller block gets a scroll bar inside it.
 9. Gold line. Wrap the `.stage` in a `<div class="stage-frame">` in every diagram. The line is off by default, because the approved Picture Frames decision of 22 December 2026 says a picture in a card never takes the line, and each drawing sits in a card. Juan ruled on 22 December 2026 that the lead diagram on a wiki page takes the line. It is turned on for that one embed by adding `frame=1` after the # sign on the embed address, and every other embed leaves it off. When it is on, `shared.css` draws one line round the main drawing area as a whole. The line is 2 px wide and sits 8 px outside the stage on every side, with a 20 px outer corner round the stage's own 10 px corner. It is gold-light #E7B96A on dark and gold #D69729 on the light scheme, with no shadow. Its outer edge sits on the edge of the card's content column, so the stage is 20 px narrower than the column and the line adds 20 px to the height. Rule 8 holds with the line on and with it off.
 10. Input. Mouse, touch and keyboard all work. Every control can be reached with Tab and has a visible focus ring. Touch targets are at least 40 px. Dragging on the stage must not scroll the page.
 11. Motion. Calm and short (120, 200 or 300 ms for transitions). Nothing moves by itself for more than five seconds without a pause control. With the reduced motion setting on, show the finished state and start nothing by itself.
@@ -22,3 +22,33 @@ Every HTML file in this folder is one interactive diagram. Each is embedded in a
 16. Brand pictures. The folder `brand/` holds three pictures for the Notion pages, all for dark grounds, each with its SVG source beside it. `divider-standard-dark.png` parts groups of blocks on a page. `divider-feature-dark.png` marks the one big change on a page, so use it once a page at most. `cover-quiet-ground.png` is the page cover.
 17. Control Groups. Every control sits in one group, and only one, sorted by what it changes in the real world. The groups follow the order the sound travels or the order a person would act, and the group that resets the drawing or changes its view comes last. In `feedback.html` they are The Microphone, The Desk and The Diagram. In `microphone.html` they are The Parts, The Sound and The Diagram. In `signal-path.html` there is one, The Diagram. In `frequency-map.html` they are The Sound and The Zones. In `compressor.html` they are The Compressor, Starting Points and The Diagram. Each group is a `<fieldset class="control-group">` with a `<legend class="control-group-title">`, inside a `.controls` that also has the class `control-groups`. The fieldset makes a screen reader say the name of the group. The name is short, in title case, and set into the outline at the top left. The outline is a quiet 1 px line with a 10 px corner, never gold. Outlines are 15 px apart, and the controls sit 15 px inside them. Groups that share a row have the same height, and their labels share one baseline. Each control keeps its own label and its live value. On a wide screen the groups sit side by side, so the block stays inside the height in rule 8. On a phone they stack in the same order. In `gain.html` they are The Singer, The Desk and The Diagram. In `decibel.html` they are The Step, The Starting Level and The Diagram.
 18. Guide Line. Juan's ruling of 22 December 2026 is that the instruction for a diagram is written inside the diagram, under the drawing and above the read-out and controls, and not on the Notion page round it. It is a `<p class="block-guide">` straight after the `.stage-frame`. It says what to do and what to watch, in one sentence that stays on one line from 690 px wide. With a guide line the `.block-hint` in the head is left out. In `feedback.html` the line is "Drag the microphone closer, change the open microphones, and watch the margin." In `microphone.html` it is "Turn the microphone, pull it apart, and watch how sound becomes a signal." In `signal-path.html` it is "Choose each stage in turn, and watch what it does to the wave." In `frequency-map.html` it is "Drag across the map, pick a source, and watch what competes with it." In `compressor.html` it is "Drag the gold threshold down, raise the ratio, and watch how much is taken off." To make room, `feedback.html` keeps its middle drawing size until the stage is 1 000 px wide, its large drawing is 380 px tall, and its source line is one line. Its tallest state is 916 px from 690 px wide, under the 930 px Notion allows. In `gain.html` the line is "Turn the gain up until the verse averages 0, then switch to the loudest chorus." In `decibel.html` it is "Choose a step, drag it up the stairs, and watch how much power it adds."
+19. Wide Pages. A full width article in Notion shows an embed about 1 313 px wide, so a pass at 704 px is not enough. Test every diagram at widths from 690 to 1 700 px, in every state, with the gold line and the article links on. The block must not be taller than the embed height of 930 px at any of those widths. Use a browser viewport shorter than the block, such as 500 px tall. The page's `scrollHeight` is never less than the viewport height, so a viewport 930 px tall reports 930 for every shorter block and hides how close it is to the limit. The lesson came from `easing-arcs.html` and `share-dilution.html`, which fitted at 704 px but were taller than 930 px on a full width page. Both were fixed in pull request 29.
+
+## Living Diagrams
+
+Twenty diagrams were built on 23 December 2026. The table lists them after `gain.html` and `decibel.html`, which came just before them. The first five diagrams are named in rules 17 and 18.
+
+| File | Block Title |
+|---|---|
+| `gain.html` | Setting the Gain |
+| `decibel.html` | What a Decibel Step Means |
+| `reverb-delay.html` | Keeping the Next Line Clear |
+| `cajon-microphone.html` | Three Places for a Cajon Microphone |
+| `desk-layers.html` | One Row of Faders, Six Layers |
+| `returns-clock.html` | The Returns Clock |
+| `retention-graph.html` | Reading a Retention Graph |
+| `followers-to-backers.html` | From Followers to Backers |
+| `tax-period-timeline.html` | Year End Deadlines |
+| `clearing-account.html` | How a Clearing Account Empties |
+| `share-dilution.html` | How New Shares Change Control |
+| `contrast-tester.html` | Which Colour Pairs Pass |
+| `light-on-forms.html` | One Light on Two Forms |
+| `boolean-shapes.html` | What Each Boolean Button Does |
+| `easing-arcs.html` | Spacing & Arcs |
+| `head-count.html` | Counting in Heads |
+| `first-layer.html` | The First Layer |
+| `context-window.html` | How a Chat Fills Up |
+| `forgetting-curve.html` | On the Shelf or in Your Head |
+| `one-table-views.html` | One Database, Many Views |
+| `chain-reliability.html` | Where to Put the Check |
+| `pull-of-a-task.html` | The Pull of a Task |
