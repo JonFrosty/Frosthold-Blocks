@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spacing &amp; Arcs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --back:var(--emerald-lightest); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --back:var(--emerald); } .btn.is-on{color:var(--surface);} }
+  /* A finger may scroll the page up and down from the drawing. Sideways it steps through the frames. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  .plot{fill:var(--surface);}
+  .rest{fill:var(--surface-raised);fill-opacity:.5;}
+  .rail{fill:none;stroke:var(--text-muted);stroke-opacity:.45;stroke-width:1.5;}
+  .chord{fill:none;stroke:var(--text-muted);stroke-opacity:.5;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round;}
+  .line{stroke:var(--text-muted);stroke-opacity:.28;stroke-width:1;fill:none;}
+  .ghost{fill:var(--purple-700);stroke:var(--accent);stroke-width:1.5;} .ghost.back{fill:var(--emerald-dark);stroke:var(--back);}
+  .ghost.later{fill:var(--surface);stroke-opacity:.55;}
+  .curve{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;} .curve.back{stroke:var(--back);}
+  .rung{stroke:var(--accent);stroke-width:1.5;} .rung.back{stroke:var(--back);} .rung.later{stroke-opacity:.5;}
+  .post{stroke:var(--text-muted);stroke-width:1.5;stroke-linecap:round;}
+  .now{stroke:var(--hi);stroke-width:1.5;stroke-opacity:.8;fill:none;}
+  .dot{fill:var(--hi);stroke:var(--surface);stroke-width:2;}
+  .grab{fill:transparent;cursor:ew-resize;}
+  /* controls. The spacing has the first row, and the path and the diagram share the second from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .btn{white-space:nowrap;} .btn-row .btn{flex:1 1 auto;}
+  .run{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);}
+  .run .control{flex:1 1 100%;order:-1;} #frame{flex:1;width:0;min-width:0;height:40px;} #fv{min-width:20px;text-align:right;}
+  .run .btn{flex:1;}
+  @media (min-width:620px){
+    .controls{grid-template-columns:auto 1fr;} #g-space{grid-column:1/-1;}
+    .run{flex-wrap:nowrap;} .run .control{flex:1;order:0;} .run .btn{flex:none;}
+  }
+  @media (min-width:620px) and (max-width:759px){ #g-space .btn{padding-left:var(--s2);padding-right:var(--s2);} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Spacing &amp; Arcs</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Choose a spacing, press Play, and watch where the dots sit close together.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group" id="g-space"><legend class="control-group-title">The Spacing</legend><div class="btn-row">
+      <button class="btn" type="button" data-ease="even">Even</button>
+      <button class="btn" type="button" data-ease="in">Ease In</button>
+      <button class="btn" type="button" data-ease="out">Ease Out</button>
+      <button class="btn" type="button" data-ease="both">Ease In &amp; Out</button>
+      <button class="btn" type="button" data-ease="full">Pull Back &amp; Overshoot</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Path</legend><div class="btn-row">
+      <button class="btn" type="button" data-path="line">Straight</button>
+      <button class="btn" type="button" data-path="arc">Arc</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend><div class="run">
+      <button class="btn" id="play" type="button">Play</button>
+      <div class="control"><label for="frame">Frame</label><input type="range" id="frame" min="0" max="30" step="1"><output class="value" id="fv" for="frame"></output></div>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </div></fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Blender notes. The trip is an example, played at 24 frames a second.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { blenderAnimation:"#", drawing:"#", liveSound:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #drawing=abc123;liveSound=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The Blender notes give one worked example, a pull back of 6 frames, a move of 8 and a settle of 8, at 24 frames a second.
+// Every spacing here takes those same 22 frames, so only the spacing differs. Then the dot holds for 8 frames.
+const FPS=24, PULL=6, MOVE=8, SETTLE=8, TRIP=PULL+MOVE+SETTLE, LAST=TRIP+8;
+const BEHIND=.15, PAST=.10;                            // the notes say 10 to 20% back and 5 to 15% past
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), mix=(a,b,k)=>a+(b-a)*k;
+const both=u=>u<.5?2*u*u:1-2*(1-u)*(1-u);              // steady speeding up, then steady slowing down
+// How much of the trip is done, from 0 at A to 1 at B, at any frame.
+const EASE={
+  even:f=>f/TRIP,
+  in:f=>(f/TRIP)**2,
+  out:f=>1-(1-f/TRIP)**2,
+  both:f=>both(f/TRIP),
+  full:f=>f<PULL?-BEHIND*both(f/PULL):f<PULL+MOVE?mix(-BEHIND,1+PAST,both((f-PULL)/MOVE)):mix(1+PAST,1,both((f-PULL-MOVE)/SETTLE))
+};
+const at=(k,f)=>f>=TRIP?1:EASE[k](f);
+const SUB=4, CURVE=Object.fromEntries(Object.keys(EASE).map(k=>[k,Array.from({length:LAST*SUB+1},(_,i)=>at(k,i/SUB))]));
+
+const FIRST={ ease:"both", path:"arc", f:8 }, S={...FIRST};
+const D={ lift:1, y:CURVE.both.slice() };              // what is drawn while it glides to what was asked for
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+let W=0, G, el={}, glide=0, run=0;
+const f1=v=>(+v).toFixed(1), f2=v=>(+v).toFixed(2);
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; if(W<100) return;                // not laid out yet, and the observer calls again
+  const wide=W>=500, big=W>=900, m=wide?16:14, w=W-2*m;
+  const P={x:m,y:wide?m:36,w,h:big?180:wide?126:122}, r=big?9:wide?7:4;
+  const C={x:m,y:P.y+P.h+(wide?33:60),w,h:big?190:wide?134:150}, H=C.y+C.h+30;
+  // The trip. There is room to its left for the pull back and to its right for the overshoot.
+  const chord=(w-2*(wide?26:12))/(1+BEHIND+PAST+.02), sag=big?80:wide?50:36;
+  const A={x:P.x+(w-chord)/2+chord*(BEHIND-PAST)/2, y:P.y+(big?108:wide?76:66)};
+  // The chart. A narrow ladder on the left repeats the spacing, then the curve.
+  const lad=C.x+(wide?46:36), x0=lad+(wide?34:20), x1=C.x+C.w-(wide?22:14), top=C.y+(wide?34:20), low=C.y+C.h-12, unit=(low-top)/(1+BEHIND+PAST);
+  G={P,C,r,chord,sag,A,lad,x0,X:f=>x0+f/LAST*(x1-x0),Y:s=>low-(s+BEHIND)*unit,fw:(x1-x0)/LAST,H,wide};
+  const {X,Y}=G, box=p=>`<rect class="plot" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Above, one dot travels from A to B, with a ghost dot for every drawing. Below, a curve of the distance covered at each frame. Where the curve is flat, the ghost dots are close together.">
+  ${box(P)}${box(C)}`;
+  s+= wide?`<text class="head" x="${P.x+14}" y="${P.y+25}">The Path</text><text class="hi" id="pos" x="${P.x+P.w-14}" y="${P.y+25}" text-anchor="end"></text>`
+    :`<text class="head" x="${P.x}" y="${P.y-11}">The Path</text><text class="hi" id="pos" x="${P.x+P.w}" y="${P.y-11}" text-anchor="end"></text>`;
+  s+=`<text class="head" x="${C.x}" y="${C.y-(wide?11:35)}">Distance at Each Frame</text><text class="hi" id="gap" x="${wide?C.x+C.w:C.x}" y="${C.y-11}" text-anchor="${wide?"end":"start"}"></text>`;
+  // path
+  s+=`<path class="chord" id="chord"/><text id="ct" x="${f1(A.x+chord/2)}" y="${A.y+23}" text-anchor="middle">Straight Line</text><path class="rail" id="rail"/>`;
+  s+=`<text class="head" x="${f1(A.x-r-3)}" y="${A.y-r-6}" text-anchor="end">A</text><text class="head" x="${f1(A.x+chord+r+3)}" y="${A.y-r-6}">B</text>`;
+  s+=`<g id="ghosts">${Array.from({length:TRIP+1},()=>`<circle r="${r}"/>`).join("")}</g><circle class="dot" id="dot" r="${r+(wide?4:3)}"/>`;
+  // chart
+  s+=`<rect class="rest" x="${f1(X(TRIP))}" y="${C.y}" width="${f1(C.x+C.w-X(TRIP)-8)}" height="${C.h}"/><rect class="rest" x="${f1(C.x+C.w-8)}" y="${C.y}" width="8" height="${C.h}" clip-path="url(#cc)"/>
+  <clipPath id="cc"><rect x="${C.x}" y="${C.y}" width="${C.w}" height="${C.h}" rx="8"/></clipPath>`;
+  for(const v of [0,1]) s+=`<path class="line" d="M${lad} ${f1(Y(v))}H${f1(X(LAST))}"/><text class="head" x="${lad-16}" y="${f1(Y(v)+5)}" text-anchor="end">${v?"B":"A"}</text>`;
+  for(let f=0;f<=LAST;f+=6) s+=`<path class="line" d="M${f1(X(f))} ${C.y+C.h}v5"/><text x="${f1(X(f))}" y="${C.y+C.h+22}" text-anchor="middle">${f}</text>`;
+  s+=`<path class="line" id="cuts"/><g id="parts">`;
+  for(const [t,a,b] of [["Pull Back",0,PULL],["Main Move",PULL,PULL+MOVE],["Settle",PULL+MOVE,TRIP]]) if(wide) s+=`<text x="${f1(X((a+b)/2))}" y="${C.y+22}" text-anchor="middle">${t}</text>`;
+  s+=`</g><text x="${f1(X((TRIP+LAST)/2))}" y="${wide?C.y+22:f1(Y(.5)+5)}" text-anchor="middle">Hold</text>`;
+  s+=`<path class="post" d="M${lad} ${f1(Y(-BEHIND))}V${f1(Y(1+PAST))}"/><g id="rungs">${Array.from({length:TRIP+1},()=>`<path/>`).join("")}</g>`;
+  s+=`<path class="curve" id="c0"/><path class="curve" id="c1"/><path class="curve" id="c2"/><path class="curve" id="c3"/><path class="now" id="now"/><circle class="dot" id="cd" r="${wide?8:7}"/>`;
+  s+=`<rect class="grab" id="gp" x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}"/><rect class="grab" id="gc" x="${C.x}" y="${C.y}" width="${C.w}" height="${C.h}"/>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e); el.gs=[...el.ghosts.children]; el.rs=[...el.rungs.children];
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+// A place on the path, measured along it. The arc is part of a circle, and it runs on past A and B.
+function place(s){
+  const {A,chord:c,sag}=G, h=D.lift*sag; if(h<.05) return [A.x+s*c,A.y];
+  const R=(c*c/4+h*h)/(2*h), q=Math.asin(c/2/R), a=-q+2*q*s; return [A.x+c/2+R*Math.sin(a), A.y-R*(Math.cos(a)-Math.cos(q))];
+}
+const now=f=>D.y[Math.round(f*SUB)];
+const isBack=f=>S.ease==="full"&&(f<=PULL&&f>0||f>PULL+MOVE);   // the drawings that travel the opposite way
+function draw(){
+  const {A,chord,X,Y,lad,x0,wide,C}=G, f=S.f, len=wide?11:8;
+  const span=(a,b)=>{ let d=""; for(let i=0;i<=40;i++) d+=(i?"L":"M")+place(mix(a,b,i/40)).map(f1).join(" "); return d; };
+  const reach=D.y.slice(0,TRIP*SUB+1); el.rail.setAttribute("d",span(Math.min(0,...reach),Math.max(1,...reach)));
+  el.chord.setAttribute("d",`M${f1(A.x)} ${A.y}h${f1(chord)}`); el.chord.style.opacity=el.ct.style.opacity=D.lift;
+  for(let i=0;i<=TRIP;i++){ const [x,y]=place(now(i)), k=(isBack(i)?" back":"")+(i>f?" later":"");
+    el.gs[i].setAttribute("cx",f2(x)); el.gs[i].setAttribute("cy",f2(y)); el.gs[i].setAttribute("class","ghost"+k);
+    el.rs[i].setAttribute("d",`M${lad-len} ${f2(Y(now(i)))}h${2*len}`); el.rs[i].setAttribute("class","rung"+k); }
+  const [x,y]=place(now(f)); el.dot.setAttribute("cx",f2(x)); el.dot.setAttribute("cy",f2(y));
+  const part=(a,b)=>{ let d=""; for(let i=a*SUB;i<=b*SUB;i++) d+=(i>a*SUB?"L":"M")+f1(X(i/SUB))+" "+f2(Y(D.y[i])); return d; }, full=S.ease==="full";
+  el.c0.setAttribute("d",part(0,PULL)); el.c1.setAttribute("d",part(PULL,PULL+MOVE)); el.c2.setAttribute("d",part(PULL+MOVE,TRIP)); el.c3.setAttribute("d",part(TRIP,LAST));
+  el.c0.classList.toggle("back",full); el.c2.classList.toggle("back",full);
+  el.parts.style.display=full?"":"none"; el.cuts.setAttribute("d",full?[PULL,PULL+MOVE].map(v=>`M${f1(X(v))} ${C.y}v${C.h}`).join(""):"");
+  const cy=Y(now(f)); el.now.setAttribute("d",`M${lad-len} ${f2(cy)}H${f1(X(f))}`); el.cd.setAttribute("cx",f1(X(f))); el.cd.setAttribute("cy",f2(cy));
+}
+const pct=v=>{ const p=Math.abs(v)*100, r=p<10?Math.round(p*10)/10:Math.round(p); return r+"%"; };
+function where(){ const s=at(S.ease,S.f); return Math.abs(s)<.0005?"At A":Math.abs(s-1)<.0005?"At B":s<0?pct(s)+" Behind A":s>1?pct(s-1)+" Past B":pct(s)+" of the Way"; }
+function moved(){ const d=S.f?at(S.ease,S.f)-at(S.ease,S.f-1):0; return Math.abs(d)<.0005?"No Movement":`Moved ${pct(d)}${d<0?" Back":""}${G.wide?" Since the Last Frame":" in One Frame"}`; }
+function labels(){
+  el.pos.textContent=where(); el.gap.textContent=moved();
+  const n=$("frame"); n.value=S.f; n.setAttribute("aria-valuetext",`Frame ${S.f}, ${where()}`); $("fv").textContent=S.f;
+}
+function update(soft){
+  for(const k of ["ease","path"]) document.querySelectorAll(`[data-${k}]`).forEach(b=>{ const on=b.dataset[k]===S[k]; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  labels(); const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+  const to=CURVE[S.ease], lift=S.path==="arc"?1:0; cancelAnimationFrame(glide);
+  if(!soft||still.matches){ D.y=to.slice(); D.lift=lift; draw(); return; }
+  const from=D.y.slice(), l0=D.lift, t0=performance.now();
+  const go=t=>{ const u=clamp((t-t0)/300,0,1), k=1-(1-u)**3; D.y=from.map((v,i)=>mix(v,to[i],k)); D.lift=mix(l0,lift,k); draw(); if(u<1) glide=requestAnimationFrame(go); };
+  glide=requestAnimationFrame(go);
+}
+const stop=()=>{ cancelAnimationFrame(run); run=0; };
+function step(f){ stop(); f=clamp(Math.round(f),0,LAST); if(f!==S.f){ S.f=f; labels(); draw(); } }
+// One run at true speed, a drawing at a time, and then it rests.
+function play(){
+  stop(); S.f=0; labels(); draw(); let t0=0;
+  const go=t=>{ t0=t0||t; const f=Math.min(LAST,Math.floor((t-t0)/1000*FPS)); if(f!==S.f){ S.f=f; labels(); draw(); } run=f<LAST?requestAnimationFrame(go):0; };
+  run=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+const SAY={
+  even:["Even Spacing Looks Like a Machine","The dot covers the same distance in every frame. Nothing in nature moves without speeding up or slowing down, so keep this for a loop or a machine."],
+  in:["Ease In Suits Something That Leaves","Slow, then quick. The dots are close together near A, where the move is slow, and far apart by the time it reaches B."],
+  out:["Ease Out Suits Something That Arrives","Quick, then gentle. The dots start far apart and close up near B, so the move slows down as it arrives."],
+  both:["Ease In & Out Goes From Rest to Rest","The dots bunch at both ends, so the move starts and stops gently. It feels calm."],
+  full:["A Good Move Has Four Parts","A small pull the opposite way tells the eye where to look. The move then goes slightly past B, settles back and holds. Green dots travel backwards."]
+};
+const WAY={
+  arc:"Almost everything alive or thrown travels on an arc. Speed is a separate choice.",
+  line:"A straight path looks pushed by a machine, which is right for a signal in a cable."
+};
+function words(){
+  const [h,p]=SAY[S.ease], l=(S.path==="arc"?link("drawing","Read about Drawing"):link("liveSound","Read about Live Sound"))+link("blenderAnimation","Read about Animation in Blender");
+  return `<h3>${h.replace("&","&amp;")}</h3><p>${p}</p><p>${WAY[S.path]}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const e in SAY) for(const p in WAY){ S.ease=e; S.path=p; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const pos=e=>{ const b=stage.getBoundingClientRect(); return [e.clientX-b.left,e.clientY-b.top]; };
+  // On the chart the hand picks the frame. On the path it picks the nearest drawing, and among equals the one nearest in time.
+  const onChart=e=>step((pos(e)[0]-G.x0)/G.fw);
+  const onPath=e=>{ const [x,y]=pos(e); let b=0, m=1e9; for(let f=0;f<=TRIP;f++){ const q=place(now(f)), d=Math.hypot(q[0]-x,(q[1]-y)*.3)+.4*Math.abs(f-S.f); if(d<m){ m=d; b=f; } } step(b); };
+  for(const [n,fn] of [[el.gp,onPath],[el.gc,onChart]]){
+    n.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); n.setPointerCapture(e.pointerId); fn(e); });
+    n.addEventListener("pointermove",e=>{ if(n.hasPointerCapture(e.pointerId)) fn(e); });
+  }
+}
+$("frame").addEventListener("input",e=>step(+e.target.value));
+document.querySelectorAll("[data-ease]").forEach(b=>b.addEventListener("click",()=>{ S.ease=b.dataset.ease; update(true); }));
+document.querySelectorAll("[data-path]").forEach(b=>b.addEventListener("click",()=>{ S.path=b.dataset.path; update(true); }));
+$("play").addEventListener("click",play);
+$("reset").addEventListener("click",()=>{ stop(); Object.assign(S,FIRST); update(true); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

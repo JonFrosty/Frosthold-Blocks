@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where to Put the Check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --stop:var(--error); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); } .btn.is-on{color:var(--surface);} }
+  /* A finger may scroll the page from the drawing, except on the chain itself. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  svg .big{font-weight:700;font-size:30px;fill:var(--text);}
+  .plot{fill:var(--surface);}
+  .joint{stroke:var(--page);stroke-width:1;}
+  .good{stroke:var(--accent);stroke-width:2;fill:none;}
+  .gone{stroke:var(--stop);stroke-width:2;stroke-opacity:.5;fill:none;}
+  .drop{fill:var(--stop);}
+  .ok{fill:var(--accent);}
+  .gate{stroke:var(--hi);stroke-width:3;stroke-linecap:round;}
+  .grip{fill:var(--hi);} .grip-in{fill:none;stroke:var(--page);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  #hit{fill:transparent;cursor:ew-resize;touch-action:none;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;}
+  .control label{min-width:90px;} .control .value{min-width:46px;text-align:right;}
+  .two{display:grid;grid-template-columns:1fr;column-gap:var(--s4);}
+  #reset{width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:2.1fr 1fr auto;} .two{grid-template-columns:1fr 1fr;} .control label{min-width:0;} }
+  /* In Notion's 704 px the name and value sit above the slider, which then has the whole width. It keeps a 40 px touch height */
+  @media (min-width:620px) and (max-width:1019px){
+    .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;} .control input{grid-area:2/1/3/3;width:100%;margin:-8px 0 -12px;} .control label,.control .value{position:relative;z-index:1;pointer-events:none;}
+    .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  }
+  .readout h3{font-variant-numeric:lining-nums;}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Where to Put the Check</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the gold check along the chain, and find where the red is smallest.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Chain</legend><div class="two">
+      <div class="control"><label for="n">Steps</label><input type="range" id="n" min="2" max="20" step="1"><output class="value" id="nv" for="n"></output></div>
+      <div class="control"><label for="p">Each Works</label><input type="range" id="p" min="80" max="99" step="1"><output class="value" id="pv" for="p"></output></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Check</legend>
+      <div class="control"><label for="k">After Step</label><input type="range" id="k" min="0" step="1"><output class="value" id="kv" for="k"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Processes &amp; Work research. An example check that misses nothing, at no cost.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { automations:"#", skills:"#", cookbook:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #skills=abc123;cookbook=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The article's own example is ten steps that each work 95% of the time. k is the step the check follows, and 0 is no check.
+const START={ n:10, p:95, k:0 }, S={...START}, RUNS=100;
+
+/* The sums. After j steps 100 x p^j runs are still right, rounded to whole runs. */
+const left=(j,p=S.p)=>Math.round(RUNS*Math.pow(p/100,j));
+// Work done on runs that had already gone wrong, in a stretch of m steps that ends where failures are found.
+const hidden=m=>{ let s=0; for(let j=1;j<m;j++) s+=RUNS-left(j); return s; };
+const waste=(k=S.k)=>k?hidden(k)+hidden(S.n-k):hidden(S.n);
+const right=(k=S.k)=>left(S.n-k);
+const least=()=>{ let b=Infinity; for(let k=1;k<S.n;k++) b=Math.min(b,waste(k)); return b; };
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), nb="\u00A0";
+const num=v=>v>=1000?String(v).replace(/(\d)(?=(\d{3})+$)/g,"$1\u202F"):String(v);
+let W=0, G, el={};
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=460, m=wide?16:14, pitch=3, h=RUNS*pitch+8;
+  const y=62, side=wide?134:0, x=m, w=W-m-side-(wide?30:m); let H;
+  // the panel of results. Beside the chain when there is room, and under it on a phone
+  const g=wide?{x:W-m-side+8,y,step:13}:{x:m,y:y+h+118,step:12};
+  H=wide?y+h+64:g.y+10*g.step+14;
+  G={x,y,w,h,pitch,g,wide};
+  const dot=(cx,cy)=>`<circle class="drop" cx="${cx}" cy="${cy}" r="4"/>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A hundred runs go through a chain of steps from left to right. Each line is one run. It turns red where a step goes wrong and stays red until the failure is found.">
+  <text class="head" id="title" x="${x}" y="24"></text>
+  <rect class="plot" x="${x}" y="${y}" width="${w}" height="${h}" rx="4"/>
+  <path class="joint" id="joints"/><path class="good" id="good"/><path class="gone" id="gone"/><path class="drop" id="drops"/>
+  <g id="nums"></g>`;
+  // key
+  const ky=y+h+(wide?48:52), kx=x;
+  if(wide) s+=`<path class="good" d="M${kx} ${ky-5}h20"/><text x="${kx+28}" y="${ky}">Still Right</text>${dot(kx+138,ky-5)}<text x="${kx+150}" y="${ky}">Goes Wrong</text><path class="gone" d="M${kx+262} ${ky-5}h20"/><text x="${kx+290}" y="${ky}">Wasted Step</text>`;
+  else s+=`<path class="good" d="M${kx} ${ky-5}h20"/><text x="${kx+28}" y="${ky}">Still Right</text>${dot(kx+138,ky-5)}<text x="${kx+150}" y="${ky}">Goes Wrong</text><path class="gone" d="M${kx} ${ky+19}h20"/><text x="${kx+28}" y="${ky+24}">Wasted Step</text>`;
+  // results
+  s+=`<text class="head" x="${g.x}" y="${wide?24:g.y-14}">At the End</text><g id="grid"></g>`;
+  if(wide) s+=`<text class="head" id="rr" x="${g.x}" y="${g.y+154}"></text><text id="rw" x="${g.x}" y="${g.y+176}"></text>
+    <text class="head" x="${g.x}" y="${g.y+226}">Wasted Steps</text><text class="big" id="ww" x="${g.x}" y="${g.y+260}"></text><text id="wo" x="${g.x}" y="${g.y+284}"></text>`;
+  else { const tx=g.x+10*g.step+16; s+=`<text class="head" id="rr" x="${tx}" y="${g.y+12}"></text><text id="rw" x="${tx}" y="${g.y+34}"></text>
+    <text class="head" x="${tx}" y="${g.y+68}">Wasted Steps</text><text class="big" id="ww" x="${tx}" y="${g.y+100}"></text><text id="wo" x="${tx}" y="${g.y+124}"></text>`; }
+  // the check
+  s+=`<g id="check"><path class="gate" d="M0 ${y-8}V${y+h+2}"/><circle class="grip" cx="0" cy="${y-18}" r="11"/><path class="grip-in" d="M-4.5 ${y-18}l3.2 3.5l6 -7"/></g><text class="hi" id="cl" y="${y-13}"></text>
+  <rect id="hit" x="${x-m}" y="${y-36}" width="${w+m+14}" height="${h+36}"/></svg>`;
+  stage.innerHTML=s; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function update(){
+  const {x,y,w,h,pitch,g,wide}=G, {n,k}=S, X=j=>+(x+j/n*w).toFixed(2), Y=i=>y+4+pitch*i+pitch/2;
+  let good="", gone="", drops="", joints="", nums="";
+  // Each stretch starts with 100 good runs. The runs that fail sooner sit lower, so the red can be compared by eye.
+  for(const [a,b] of k?[[0,k],[k,n]]:[[0,n]]){
+    let i=RUNS-1;
+    for(let j=a+1;j<=b;j++) for(let f=left(j-1-a)-left(j-a);f>0;f--,i--){
+      good+=`M${X(a)} ${Y(i)}H${X(j)}`; if(j<b) gone+=`M${X(j)} ${Y(i)}H${X(b)}`;
+      const cx=X(j)-2.5; drops+=`M${cx-2} ${Y(i)}a2 2 0 1 0 4 0a2 2 0 1 0 -4 0`;
+    }
+    for(;i>=0;i--) good+=`M${X(a)} ${Y(i)}H${X(b)}`;
+  }
+  for(let j=1;j<n;j++) joints+=`M${X(j)} ${y}v${h}`;
+  const sw=w/n, all=sw>=24, ny=y+h+22;
+  for(let j=1;j<=n;j++){ const c=X(j-.5); if(all||j===1||j%5===0) nums+=`<text x="${c}" y="${ny}" text-anchor="middle">${j}</text>`; }
+  el.good.setAttribute("d",good); el.gone.setAttribute("d",gone); el.drops.setAttribute("d",drops); el.joints.setAttribute("d",joints); el.nums.innerHTML=nums;
+  const r=right(), ws=waste(); let grid="";
+  for(let i=0;i<RUNS;i++) grid+=`<circle class="${i<r?"ok":"drop"}" cx="${g.x+4.5+i%10*g.step}" cy="${g.y+4.5+Math.floor(i/10)*g.step}" r="4.5"/>`;
+  el.grid.innerHTML=grid; el.title.textContent=`100 Runs Through ${n} Steps`; el.rr.textContent=r+" Right"; el.rw.textContent=(RUNS-r)+" Wrong";
+  el.ww.textContent=num(ws); el.wo.textContent=k?"Was "+num(waste(0)):"";
+  const gx=X(k), t=k?`${RUNS-left(k)} Caught`:"Drag the Check"; el.check.setAttribute("transform",`translate(${gx} 0)`);
+  const flip=gx>x+w-90; el.cl.textContent=t; el.cl.setAttribute("x",gx+(flip?-18:18)); el.cl.setAttribute("text-anchor",flip?"end":"start");
+  $("n").value=n; $("p").value=S.p; $("k").max=n-1; $("k").value=k;
+  $("nv").textContent=n; $("pv").textContent=S.p+"%"; $("kv").textContent=k||"None";
+  $("p").setAttribute("aria-valuetext",`Each step works ${S.p}% of the time`); $("k").setAttribute("aria-valuetext",k?"Check after step "+k:"No check");
+  const wd=words(); if(readout.dataset.w!==wd){ readout.dataset.w=wd; readout.innerHTML=wd; }
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const {n,p,k}=S, r=right(), w0=waste(0), w=waste(), bad=RUNS-r; let a,b;
+  const h=`${r} of 100 Runs Come${r===1?"s":""} Out Right`;
+  if(!k){
+    a=`Each step works ${p}% of the time, and the chances multiply. That is ${(p/100).toFixed(2)} to the power of ${n}, or about ${r}%. `;
+    b=`The other ${bad===1?"one is":bad+" are"} found only at the end, after ${num(w0)} wasted ${w0===1?"step":"steps"} on runs that had already gone wrong.`;
+  } else {
+    const c=RUNS-left(k);
+    a=`The check catches ${c===1?"1 run and it is":c+" runs and they are"} put right. With no check, only ${right(0)} would come out right. `;
+    b=`The wasted steps fall from ${num(w0)} to ${num(w)}`;
+    b+= w===least()?", and no other place wastes fewer. Short chains with a check in the middle beat one long run."
+      : k<n/2?". Most of the red now sits after the check, so move it later."
+      : ". Fewer runs end wrong this late, but failures wait longer to be found.";
+  }
+  const l=link("automations","Read about Automations")+link("skills","Read about Claude Skills")+link("cookbook","See the Claude Cookbook");
+  return `<h3>${h}</h3><p>${a}${b}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const n of [2,3,11,20]) for(const p of [80,88,99]) for(let k=0;k<n;k++){ Object.assign(S,{n,p,k}); ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const set=o=>{ Object.assign(S,o); S.k=clamp(S.k,0,S.n-1); update(); };
+function wire(){
+  const hit=el.hit, at=e=>{ const k=clamp(Math.round((e.clientX-stage.getBoundingClientRect().left-G.x)/G.w*S.n),0,S.n-1); if(k!==S.k) set({k}); };
+  hit.addEventListener("pointerdown",e=>{ e.preventDefault(); hit.setPointerCapture(e.pointerId); at(e); });
+  hit.addEventListener("pointermove",e=>{ if(hit.hasPointerCapture(e.pointerId)) at(e); });
+  hit.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+for(const id of ["n","p","k"]) $(id).addEventListener("input",e=>set({[id]:+e.target.value}));
+$("reset").addEventListener("click",()=>set(START));
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

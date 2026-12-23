@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Light on Two Forms</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* The mist and cream of the design system, whatever the scheme. The drawing keeps its own light in both. */
+  :root{ --mist:var(--text-muted); --cream:var(--text); --ink:var(--surface); }
+  @media (prefers-color-scheme: light){ :root{ --mist:var(--border-subtle); --cream:var(--surface); --ink:var(--text); } .btn.is-on{color:var(--surface);} }
+  .stage{cursor:grab;user-select:none;-webkit-user-select:none;} .stage.is-held{cursor:grabbing;}
+  .stage svg{position:absolute;inset:0;}
+  svg text{font-family:var(--body);font-weight:700;font-size:15px;fill:var(--cream);text-anchor:middle;font-variant-numeric:tabular-nums;}
+  .chip{fill:var(--ink);}
+  .lead-under{stroke:var(--ink);stroke-width:3.5;stroke-opacity:.55;fill:none;stroke-linecap:round;}
+  .lead{stroke:var(--cream);stroke-width:1.5;fill:none;stroke-linecap:round;}
+  .dot{fill:var(--cream);stroke:var(--ink);stroke-width:1.5;}
+  .orbit{fill:none;stroke:var(--gold-light);stroke-opacity:.5;stroke-width:1.5;}
+  .rise{fill:none;stroke:var(--gold-light);stroke-opacity:.9;stroke-width:1.5;stroke-dasharray:1 5;stroke-linecap:round;}
+  .foot{fill:var(--gold-light);}
+  .lamp{fill:var(--gold-light);} .glow{fill:var(--gold-light);fill-opacity:.22;transition:r var(--t-fast) var(--ease);} .rays{stroke:var(--gold-light);stroke-width:2;stroke-linecap:round;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .sliders{display:grid;gap:0 var(--s4);}
+  .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;}
+  .control input{grid-area:2/1/3/3;width:100%;height:40px;margin:-8px 0 -12px;}
+  .control label,.control output{position:relative;z-index:1;pointer-events:none;} .control output{text-align:right;min-width:0;white-space:nowrap;}
+  .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  .btn-row{flex-wrap:nowrap;} .btn-row .btn{flex:1 1 auto;} #reset{width:100%;}
+  @media (max-width:619px){ .sliders{gap:var(--s3);} }
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto auto;} .sliders{grid-template-columns:1fr 1fr;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">One Light on Two Forms</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"><canvas id="cv" aria-hidden="true"></canvas><svg id="ov" role="img" aria-label="A ball and a box stand on the ground under one light. As the light moves, the light side, the dark side and the thrown shadow of each move with it."></svg></div></div>
+  <p class="block-guide">Drag the light round the forms and up or down, and watch which sides go dark.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Light</legend><div class="sliders">
+      <div class="control"><label for="az">From</label><output class="value" id="azv" for="az"></output><input type="range" id="az" min="-180" max="180" step="5"></div>
+      <div class="control"><label for="el">Height</label><output class="value" id="elv" for="el"></output><input type="range" id="el" min="35" max="80" step="1"></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Form</legend><div class="btn-row">
+      <button class="btn" type="button" data-form="ball">Ball</button>
+      <button class="btn" type="button" data-form="box">Box</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">Light and shadows are computed for an example scene. From the Light &amp; Form note.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { anatomy:"#", merch:"#", characters:"#", cartoon:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #anatomy=abc123;merch=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+const $=id=>document.getElementById(id), stage=$("stage"), cv=$("cv"), ov=$("ov"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)"), light=matchMedia("(prefers-color-scheme: light)");
+const RAD=Math.PI/180, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), hyp=Math.hypot;
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], norm=a=>{ const l=hyp(...a); return a.map(v=>v/l); };
+const ELMIN=35, ELMAX=80, HOME={az:90,el:55,form:"ball"};
+const S={...HOME};
+
+/* ---------- The scene ----------
+   x runs right, y up, z towards the reader. The light is far away, so its rays are parallel and both forms get it from the same side.
+   az is the way round (0 front, 90 right, 180 back), el the height above the ground. */
+const R=.86, BA=.68, BH=1.36, LAMP=5*RAD;                 // ball radius, half the box's side, box height, half the width of the lamp as seen from the ground
+const KEY=.85, SKY=.15, RHO=.42;                          // the light, the even light of the room, and the share the ground throws back
+let W=0,H=0,C={},buf={},PAL={};
+const sun=(az=S.az,el=S.el)=>[Math.cos(el*RAD)*Math.sin(az*RAD),Math.sin(el*RAD),Math.cos(el*RAD)*Math.cos(az*RAD)];
+
+function layout(){
+  const wide=W>=460; H=wide?Math.round(clamp(W*.665,390,W>=900?462:404)):350;
+  const e=(wide?24:27)*RAD, dist=15, AWAY=[1e4,0,1e4];
+  C={wide,dist,V:[0,Math.sin(e),Math.cos(e)],U:[0,Math.cos(e),-Math.sin(e)],rot:-50*RAD,T:[0,.62,0],cx:W/2,cy:H*(wide?.55:.56)};
+  if(wide){ C.k=Math.min(W/7.2,H/4.76); C.ball=[1.9,R,.1]; C.box=[-1.8,0,-.05]; C.orbit=2.95; }
+  // on a phone the chosen form has the stage to itself, so that it stays large
+  else { const ball=S.form==="ball"; C.k=W/4.7; C.ball=ball?[0,R,0]:[AWAY[0],R,AWAY[2]]; C.box=ball?AWAY:[0,0,0]; C.orbit=1.95; }
+  C.cam=[C.T[0]+C.V[0]*dist,C.T[1]+C.V[1]*dist,C.T[2]+C.V[2]*dist];
+  C.c=Math.cos(C.rot); C.s=Math.sin(C.rot);
+}
+const toBox=(x,z)=>{ const a=x-C.box[0], b=z-C.box[2]; return [a*C.c+b*C.s,-a*C.s+b*C.c]; };          // world to the box's own axes
+const fromBox=(a,b)=>[a*C.c-b*C.s+C.box[0],a*C.s+b*C.c+C.box[2]];
+const FACES=[[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
+const faceN=i=>{ const f=FACES[i]; return [f[0]*C.c-f[2]*C.s,f[1],f[0]*C.s+f[2]*C.c]; };
+function project(p){ const r=[p[0]-C.T[0],p[1]-C.T[1],p[2]-C.T[2]], s=C.dist/(C.dist-dot(r,C.V)); return [C.cx+r[0]*C.k*s,C.cy-dot(r,C.U)*C.k*s]; }
+
+/* What each point of the picture shows. The view never changes, so this is worked out once for each size.
+   A point on an edge is split into 16, so that the outlines are smooth. kind 0 ground, 1 ball, 2 to 6 the faces of the box. */
+function trace(px,py,o){
+  const u=(px-C.cx)/C.k, v=(C.cy-py)/C.k, q=C.cam;
+  const d=norm([C.T[0]+u-q[0],C.T[1]+v*C.U[1]-q[1],C.T[2]+v*C.U[2]-q[2]]);
+  let best=1e9, kind=-1, a=0,b=0,c=0;
+  if(d[1]<-1e-4){ best=-q[1]/d[1]; kind=0; a=q[0]+d[0]*best; b=0; c=q[2]+d[2]*best; }
+  const m=[q[0]-C.ball[0],q[1]-C.ball[1],q[2]-C.ball[2]], h=dot(m,d), g=h*h-dot(m,m)+R*R;
+  if(g>0){ const t=-h-Math.sqrt(g); if(t<best){ best=t; kind=1; a=(m[0]+d[0]*t)/R; b=(m[1]+d[1]*t)/R; c=(m[2]+d[2]*t)/R; } }
+  const [ox,oz]=toBox(q[0],q[2]), dx=d[0]*C.c+d[2]*C.s, dz=-d[0]*C.s+d[2]*C.c;
+  let t0=-1e9,t1=1e9,f=-1; const ax=(o,d,lo,hi,fl,fh)=>{ let n=(lo-o)/d,x=(hi-o)/d,k=fl; if(n>x){ [n,x]=[x,n]; k=fh; } if(n>t0){ t0=n; f=k; } if(x<t1) t1=x; };
+  ax(ox,dx||1e-9,-BA,BA,2,1); ax(q[1],d[1]||1e-9,0,BH,-1,0); ax(oz,dz||1e-9,-BA,BA,4,3);
+  if(t0<t1&&t0>0&&t0<best){ kind=2+f; a=q[0]+d[0]*t0; b=q[1]+d[1]*t0; c=q[2]+d[2]*t0; }
+  o[0]=kind;o[1]=a;o[2]=b;o[3]=c; return kind;
+}
+function survey(scale){
+  const w=Math.round(W*scale), h=Math.round(H*scale), o=[0,0,0,0], id=new Int8Array(w*h), pos=new Float32Array(w*h*3);
+  for(let y=0,i=0;y<h;y++) for(let x=0;x<w;x++,i++){ id[i]=trace((x+.5)/scale,(y+.5)/scale,o); pos[3*i]=o[1];pos[3*i+1]=o[2];pos[3*i+2]=o[3]; }
+  const edge=[]; for(let y=0,i=0;y<h;y++) for(let x=0;x<w;x++,i++){ const k=id[i]; if((x+1<w&&id[i+1]!==k)||(y+1<h&&id[i+w]!==k)||(x&&id[i-1]!==k)||(y&&id[i-w]!==k)) edge.push(i); }
+  const sub=new Float32Array(edge.length*64); let n=0;
+  for(const i of edge) for(let s=0;s<16;s++){ trace((i%w+(s%4+.5)/4)/scale,(Math.floor(i/w)+((s>>2)+.5)/4)/scale,o); sub[n++]=o[0];sub[n++]=o[1];sub[n++]=o[2];sub[n++]=o[3]; }
+  // how much of the room's even light reaches each part of the ground
+  const G=.12, gx=-9, gz=-12, nx=151, nz=151, open=new Float32Array(nx*nz);
+  for(let j=0;j<nz;j++) for(let k=0;k<nx;k++) open[j*nx+k]=openness(gx+k*G,gz+j*G);
+  const cx=cv.getContext("2d");
+  return {w,h,id,pos,edge,sub,open,G,gx,gz,nx,nz,cx,img:cx.createImageData(w,h)};
+}
+/* Even spread of directions over a half sphere, more of them near its top, as Lambert's law asks */
+const spread=(n)=>Array.from({length:n},(_,i)=>{ const r=Math.sqrt((i+.5)/n), a=i*2.399963; return [r*Math.cos(a),Math.sqrt(1-r*r),r*Math.sin(a)]; });
+const DOME=spread(64), DOME2=spread(160);
+const DISC=Array.from({length:120},(_,i)=>{ const r=Math.sqrt((i+.5)/120), a=i*2.399963; return [r*Math.cos(a),r*Math.sin(a)]; });
+// does a ray from the ground meet the box? a and b are in the box's own axes
+function hitsBox(a,b,dx,dy,dz){ const e=BH/dy; let t0=0,t1=e,n,x;
+  if(Math.abs(dx)<1e-9){ if(Math.abs(a)>BA) return false; } else { n=(-BA-a)/dx; x=(BA-a)/dx; if(n>x){ const q=n;n=x;x=q; } if(n>t0)t0=n; if(x<t1)t1=x; }
+  if(Math.abs(dz)<1e-9){ if(Math.abs(b)>BA) return false; } else { n=(-BA-b)/dz; x=(BA-b)/dz; if(n>x){ const q=n;n=x;x=q; } if(n>t0)t0=n; if(x<t1)t1=x; }
+  return t0<t1; }
+function openness(x,z){ const [a,b]=toBox(x,z), mx=C.ball[0]-x, mz=C.ball[2]-z, mm=mx*mx+mz*mz; let n=0;
+  for(const d of DOME){ const h=mx*d[0]+R*d[1]+mz*d[2]; if(h>0&&mm+R*R-h*h<R*R) continue; if(d[1]>1e-3&&hitsBox(a,b,d[0]*C.c+d[2]*C.s,d[1],-d[0]*C.s+d[2]*C.c)) continue; n++; }
+  return n/DOME.length; }
+
+/* The share of the lamp that a point on the ground can see */
+let L,LB=[];
+function aim(){ L=sun(); const s=norm([L[2],0,-L[0]]), t=[L[1]*s[2]-L[2]*s[1],L[2]*s[0]-L[0]*s[2],L[0]*s[1]-L[1]*s[0]], q=Math.tan(LAMP);
+  LB=DISC.map(([u,v])=>{ const d=norm([0,1,2].map(i=>L[i]+q*(u*s[i]+v*t[i]))); return [d[0]*C.c+d[2]*C.s,d[1],-d[0]*C.s+d[2]*C.c]; }); }
+function seen(x,z){
+  let v=1; const mx=C.ball[0]-x, mz=C.ball[2]-z, D=Math.sqrt(mx*mx+R*R+mz*mz), c=(mx*L[0]+R*L[1]+mz*L[2])/D;
+  if(c>0){ const k=(Math.asin(Math.min(1,R/D))-Math.acos(Math.min(1,c)))/LAMP; if(k>=1) return 0; if(k>-1) v=1-(Math.acos(-k)+k*Math.sqrt(1-k*k))/Math.PI; }
+  const bx=x-C.box[0], bz=z-C.box[2], far=BH*Math.cos((S.el-5)*RAD)/Math.sin((S.el-5)*RAD)+BA*1.5;
+  if(bx*bx+bz*bz<far*far){ const a=bx*C.c+bz*C.s, b=-bx*C.s+bz*C.c, n=LB.length;
+    let few=0; for(let i=n-8;i<n;i++) if(hitsBox(a,b,LB[i][0],LB[i][1],LB[i][2])) few++;
+    if(few===8) return 0; if(few){ let m=few; for(let i=0;i<n-8;i++) if(hitsBox(a,b,LB[i][0],LB[i][1],LB[i][2])) m++; v*=1-m/n; } }
+  return v; }
+
+/* Light that reaches a point without coming straight from the lamp. sky is the room, up is what the lit ground throws back */
+function fillAt(p,n){ let sky=0,up=0; const a=Math.abs(n[1])<.9?norm([n[2],0,-n[0]]):norm([0,-n[2],n[1]]), b=[n[1]*a[2]-n[2]*a[1],n[2]*a[0]-n[0]*a[2],n[0]*a[1]-n[1]*a[0]];
+  for(const d of DOME2){ const y=a[1]*d[0]+n[1]*d[1]+b[1]*d[2]; if(y>=-1e-3){ sky++; continue; }
+    const t=-p[1]/y, x=p[0]+t*(a[0]*d[0]+n[0]*d[1]+b[0]*d[2]), z=p[2]+t*(a[2]*d[0]+n[2]*d[1]+b[2]*d[2]); up+=KEY*L[1]*seen(x,z)+SKY; }
+  return [sky/DOME2.length*SKY,up/DOME2.length*RHO]; }
+const NP=20,NA=40; let ballFill=new Float32Array((NP+1)*(NA+1)*2), boxFill=[];
+function gather(){
+  for(let i=0;i<=NP;i++) for(let j=0;j<=NA;j++){ const th=i/NP*Math.PI, ph=(j%NA)/NA*2*Math.PI, n=[Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)];
+    const f=fillAt([C.ball[0]+R*n[0],Math.max(.001,C.ball[1]+R*n[1]),C.ball[2]+R*n[2]],n), k=(i*(NA+1)+j)*2; ballFill[k]=f[0]; ballFill[k+1]=f[1]; }
+  boxFill=FACES.map((f,i)=>{ if(!i) return [SKY,0]; const n=faceN(i); let s=0,u=0,c=0; for(const q of [-.6,0,.6]) for(const y of [.15,.5,.85]){ const [x,z]=fromBox(f[0]?f[0]*BA:q*BA,f[2]?f[2]*BA:q*BA), r=fillAt([x,y*BH,z],n); s+=r[0];u+=r[1];c++; } return [s/c,u/c]; });
+}
+function fillBall(nx,ny,nz,o){ const u=Math.acos(clamp(ny,-1,1))/Math.PI*NP; let w=Math.atan2(nz,nx)/(2*Math.PI)*NA; if(w<0) w+=NA; const i=Math.min(NP-1,u|0), j=Math.min(NA-1,w|0), a=u-i, b=w-j, k=(i*(NA+1)+j)*2, r=(NA+1)*2, F=ballFill;
+  for(let q=0;q<2;q++) o[q]=(1-a)*((1-b)*F[k+q]+b*F[k+2+q])+a*((1-b)*F[k+r+q]+b*F[k+r+2+q]); }
+
+/* Colour. The sums are done on true amounts of light, then turned into screen values at the end */
+const lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4), ENC=new Uint8ClampedArray(4097);
+for(let i=0;i<=4096;i++){ const v=i/4096; ENC[i]=Math.round(255*(v<=.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055)); }
+function palette(){ const cs=getComputedStyle(document.documentElement), hex=n=>{ let h=cs.getPropertyValue(n).trim(); const m=/^var\((--[\w-]+)\)$/.exec(h); if(m) return hex(m[1]); return [1,3,5].map(i=>lin(parseInt(h.substr(i,2),16)/255)); };
+  const mix=(a,b,t)=>a.map((v,i)=>v*(1-t)+b[i]*t); PAL={ball:hex("--purple-lightest"),box:hex("--emerald-lightest"),ground:mix(hex("--mist"),hex("--purple-700"),.45),page:hex("--page"),shine:hex("--cream")}; const g=PAL.ground,m=(g[0]+g[1]+g[2])/3; PAL.tint=g.map(v=>v/m); }
+function paint(B){
+  aim(); gather();
+  const {w,h,id,pos,edge,sub,open,G,gx,gz,nx,img}=B, px=img.data, o=[0,0], out=[0,0,0], {ball,box,ground,page,shine,tint}=PAL, EXP=1/(KEY+SKY);
+  const face=FACES.map((f,i)=>{ const e=Math.max(0,dot(faceN(i),L))*KEY+boxFill[i][0]; return [0,1,2].map(c=>box[c]*(e+boxFill[i][1]*tint[c])*EXP); });
+  const shade=(k,a,b,c)=>{
+    if(k===1){ const f=a*L[0]+b*L[1]+c*L[2]; fillBall(a,b,c,o); const e=(f>0?f*KEY:0)+o[0]; let s=0;
+      if(f>0){ const vx=C.cam[0]-C.ball[0]-a*R, vy=C.cam[1]-C.ball[1]-b*R, vz=C.cam[2]-C.ball[2]-c*R, vl=Math.sqrt(vx*vx+vy*vy+vz*vz), x=vx/vl+L[0], y=vy/vl+L[1], z=vz/vl+L[2], q=(a*x+b*y+c*z)/Math.sqrt(x*x+y*y+z*z); if(q>.9) s=.55*Math.pow(q,180)*Math.min(1,f*5); }
+      for(let i=0;i<3;i++) out[i]=ball[i]*(e+o[1]*tint[i])*EXP*(1-s)+s*shine[i]; }
+    else if(k>1){ const f=face[k-2]; out[0]=f[0];out[1]=f[1];out[2]=f[2]; }
+    else if(k===0){ const r=Math.sqrt(a*a+c*c), t=clamp((r-3.6)/(C.wide?5.5:6),0,1), fade=t*t*(3-2*t); let e=0;
+      if(fade<1){ const u=clamp((a-gx)/G,0,nx-1.01), v=clamp((c-gz)/G,0,B.nz-1.01), i=u|0,j=v|0,p=u-i,q=v-j,n=j*nx+i; e=(KEY*L[1]*seen(a,c)+SKY*((1-q)*((1-p)*open[n]+p*open[n+1])+q*((1-p)*open[n+nx]+p*open[n+nx+1])))*EXP; }
+      for(let i=0;i<3;i++) out[i]=ground[i]*e*(1-fade)+page[i]*fade; }
+    else { out[0]=page[0];out[1]=page[1];out[2]=page[2]; } };
+  const put=(i,r,g,b)=>{ i*=4; px[i]=ENC[Math.min(4096,r*4096|0)]; px[i+1]=ENC[Math.min(4096,g*4096|0)]; px[i+2]=ENC[Math.min(4096,b*4096|0)]; px[i+3]=255; };
+  for(let i=0,n=w*h;i<n;i++){ shade(id[i],pos[3*i],pos[3*i+1],pos[3*i+2]); put(i,out[0],out[1],out[2]); }
+  let n=0; for(const i of edge){ let r=0,g=0,b=0; for(let s=0;s<16;s++,n+=4){ shade(sub[n],sub[n+1],sub[n+2],sub[n+3]); r+=Math.min(1,out[0]);g+=Math.min(1,out[1]);b+=Math.min(1,out[2]); } put(i,r/16,g/16,b/16); }
+  if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } B.cx.putImageData(img,0,0);
+}
+
+/* ---------- The names ---------- */
+const VIS=[]; for(let i=0;i<900;i++){ const y=1-2*(i+.5)/900, r=Math.sqrt(1-y*y), a=i*2.399963; VIS.push([r*Math.cos(a),y,r*Math.sin(a)]); }
+const ballPt=n=>[C.ball[0]+R*n[0],C.ball[1]+R*n[1],C.ball[2]+R*n[2]];
+const toEye=p=>norm([C.cam[0]-p[0],C.cam[1]-p[1],C.cam[2]-p[2]]);
+const sides=()=>[1,2,3,4].filter(i=>{ const n=faceN(i), [x,z]=fromBox(FACES[i][0]*BA,FACES[i][2]*BA); return dot(n,toEye([x,BH/2,z]))>.03; });   // the two sides the reader sees
+const catches=i=>Math.max(0,dot(faceN(i),L));                    // the share of the light a face gets
+const darkShare=()=>(1-dot(L,toEye(C.ball)))/2;                  // the share of the ball's outline that is in shadow, exact for a ball seen from afar
+const pct=v=>Math.round(v*100)+"%";
+function boxNames(){ const [a,b]=sides(), A=catches(a), B=catches(b), [lo,hi]=A<B?[a,b]:[b,a]; return {top:catches(0),hi,lo,H:catches(hi),L:catches(lo)}; }
+function anchors(){
+  const list=[]; const add=(t,p,out)=>{ const q=project(p); if(q[0]>6&&q[0]<W-6&&q[1]>6&&q[1]<H-6) list.push({t,x:q[0],y:q[1],out}); };
+  if(S.form==="ball"){
+    const eye=toEye(C.ball); let bright=null,core=null,bounce=null,f=[0,0], hv=[L[0]+eye[0],L[1]+eye[1],L[2]+eye[2]];
+    add("Highlight",ballPt(norm(hv)));
+    // The darkest place in the band just past the shadow edge, and the lightest place well inside the dark side.
+    // Points close to the outline are left out, so that a name always points at something the reader can see.
+    for(const n of VIS){ const v=dot(n,eye); if(v<.3) continue; const c=dot(n,L); fillBall(n[0],n[1],n[2],f); const e=f[0]+f[1];
+      if(c>.35&&v>.42){ const g=c-1.6*Math.max(0,.62-hyp(...n.map((q,i)=>q-norm(hv)[i])))-.7*(1-v); if(!bright||g>bright.g) bright={g,n}; }
+      if(c<-.04&&c>-.32){ const g=-e*4+v*.25; if(!core||g>core.g) core={g,n,e}; }
+      if(c<-.42){ const g=e*4-v*.1; if(!bounce||g>bounce.g) bounce={g,n,e}; } }
+    if(bright) add("Light Side",ballPt(bright.n)); if(core) add("Core Shadow",ballPt(core.n)); if(bounce&&core&&bounce.e>core.e*1.15) add("Bounced Light",ballPt(bounce.n));
+    shadowSpot([C.ball[0]-L[0]/L[1]*R,C.ball[2]-L[2]/L[1]*R],add);
+  } else {
+    const b=boxNames(), mid=i=>{ const [x,z]=fromBox(FACES[i][0]*BA,FACES[i][2]*BA); return [x,BH/2,z]; };
+    add("Top "+pct(b.top),[C.box[0],BH,C.box[2]]); add((b.H===b.L?"Dark":"Light")+" Side "+pct(b.H),mid(b.hi)); add("Dark Side "+pct(b.L),mid(b.lo));
+    shadowSpot([C.box[0]-L[0]/L[1]*BH*.62,C.box[2]-L[2]/L[1]*BH*.62],add);
+  }
+  return list;
+}
+// A point in full shadow that the reader can see, as near as can be to the middle of the thrown shadow
+function shadowSpot(m,add){ let best=null; const o=[0,0,0,0]; for(let i=-9;i<=9;i++) for(let j=-9;j<=9;j++){ const x=m[0]+i*.14, z=m[1]+j*.14; if(seen(x,z)>.02) continue; const [px,py]=project([x,0,z]); if(px<8||px>W-8||py<8||py>H-8) continue; if(trace(px,py,o)!==0) continue;
+    let clear=1e9; for(const [a,b] of [[7,0],[-7,0],[0,6],[0,-6]]) if(trace(px+a,py+b,o)!==0||seen(o[1],o[3])>.3) clear=0;
+    const g=hyp(i,j)+(clear?0:12); if(!best||g<best.g) best={g,p:[x,0,z]}; } if(best) add("Thrown Shadow",best.p); }
+
+let chips=[], measure=null;
+const width=t=>{ measure=measure||document.createElement("canvas").getContext("2d"); measure.font="700 15px Nunito, system-ui, sans-serif"; return Math.ceil(measure.measureText(t.replace(/\d/g,"0")).width)+16; };
+const cross=(a,b,c,d)=>{ const s=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]); return s(a,b,c)*s(a,b,d)<0&&s(c,d,a)*s(c,d,b)<0; };
+const CH=26;
+function silhouette(form){ if(form==="ball"){ const c=project(C.ball); return {c,r:R*C.k*1.04}; } const c=project([C.box[0],BH/2,C.box[2]]); return {c,r:BA*C.k*1.42}; }
+// Each name goes to the free place that is nearest, never over the form, the lamp or another name. A name keeps its place while that still works.
+function place(list,lamp){
+  const me=silhouette(S.form), other=silhouette(S.form==="ball"?"box":"ball"), done=[], old=Object.fromEntries(chips.map(c=>[c.key,c]));
+  const gap=(o,x,y,w)=>hyp(Math.max(Math.abs(o.c[0]-x)-w/2,0),Math.max(Math.abs(o.c[1]-y)-CH/2,0))-o.r;
+  const inside=(p,q)=>{ let n=0; const o=[0,0,0,0]; for(let i=1;i<9;i++) if(trace(p[0]+(q[0]-p[0])*i/9,p[1]+(q[1]-p[1])*i/9,o)>0) n++; return n; };
+  const hits=(p,q,d)=>{ const l=d.x-d.w/2-4,r=d.x+d.w/2+4,t=d.y-CH/2-4,b=d.y+CH/2+4; return cross(p,q,[l,t],[r,b])||cross(p,q,[l,b],[r,t]); };
+  const over=(p,d)=>Math.abs(p[0]-d.x)<d.w/2+7&&Math.abs(p[1]-d.y)<CH/2+7;
+  for(const a of list) a.p=[a.x,a.y];
+  for(const a of list){ a.w=width(a.t); a.key=a.t.replace(/ \d+%/,""); if(list.some(b=>b!==a&&b.key===a.key)) a.key+="2"; const was=old[a.key]; a.places=[];
+    const free=a.key==="Thrown Shadow", add=(x,y)=>{ const l=x-a.w/2, t=y-CH/2; if(l<8||l+a.w>W-8||t<8||t+CH>H-8) return; const d={x,y,w:a.w}; if(gap({c:lamp,r:20},x,y,a.w)<0) return;
+      const e=[clamp(a.x,l+8,l+a.w-8),clamp(a.y,t,t+CH)]; let c=hyp(e[0]-a.x,e[1]-a.y); if(c<16) return; const o=gap(other,x,y,a.w); if(o<4) c+=(4-o)*4+60;
+      if(free) c+=inside(a.p,e)*50; for(const b of list) if(b!==a&&over(b.p,d)) c+=150; if(was) c+=Math.min(40,hyp(was.tx-x,was.ty-y)*.35); a.places.push({x,y,w:a.w,e,c}); };
+    for(let i=0;i<48;i++){ const g=i/48*2*Math.PI, ux=Math.cos(g), uy=Math.sin(g);
+      if(free) for(const far of [26,44,66,92,120]){ const x=a.x+ux*(far+a.w*.45*Math.abs(ux)), y=a.y+uy*far; if(gap(me,x,y,a.w)>=8) add(x,y); }
+      else for(const far of [10,26,44,64,86]){ let r=me.r,x,y; for(let q=0;q<60;q++){ x=me.c[0]+ux*r; y=me.c[1]+uy*r; if(gap(me,x,y,a.w)>=far) break; r+=4; } add(x,y); } } }
+  // Every name is placed in turn, then each is moved again with the others in place. This is tried from several
+  // starting orders, and the tidiest result is kept, with short lines that cross nothing.
+  const near=(d,p,q)=>{ const x=q[0]-p[0], y=q[1]-p[1], t=clamp(((d[0]-p[0])*x+(d[1]-p[1])*y)/(x*x+y*y||1),0,1); return hyp(p[0]+t*x-d[0],p[1]+t*y-d[1]); };
+  const pair=(a,p,b,q)=>(Math.abs(q.x-p.x)<(q.w+p.w)/2+8&&Math.abs(q.y-p.y)<CH+7?1000:0)+(cross(a.p,p.e,b.p,q.e)?200:0)+(hits(a.p,p.e,q)?200:0)+(hits(b.p,q.e,p)?200:0)+(near(b.p,a.p,p.e)<9?60:0)+(near(a.p,b.p,q.e)<9?60:0);
+  const cost=(a,p,m)=>{ let c=p.c; for(const b of list){ if(c>=m) break; if(b!==a&&b.at) c+=pair(a,p,b,b.at); } return c; };
+  for(const a of list) a.places.sort((p,q)=>p.c-q.c);
+  let top=null; for(let k=0;k<list.length*2;k++){ let order=[...list.slice(k%list.length),...list.slice(0,k%list.length)]; if(k>=list.length) order.reverse(); for(const a of list) a.at=null;
+    for(let pass=0;pass<4;pass++) for(const a of order){ let m=1e9, at=null; for(const p of a.places){ if(p.c>=m) break; const c=cost(a,p,m); if(c<m){ m=c; at=p; } } a.at=at; }
+    let sum=0; list.forEach((a,i)=>{ if(!a.at){ sum+=2000; return; } sum+=a.at.c; for(const b of list.slice(i+1)) if(b.at) sum+=pair(a,a.at,b,b.at); }); if(!top||sum<top.sum) top={sum,at:list.map(a=>a.at)}; }
+  list.forEach((a,i)=>{ a.at=top.at[i]; }); for(const a of list) a.m=a.at?cost(a,a.at,1e9):1e9;
+  for(const a of list) if(a.at&&a.m<900) done.push({key:a.key,t:a.t,w:a.w,ax:a.x,ay:a.y,x:a.at.x,y:a.at.y});
+  chips=done.map(d=>{ const was=old[d.key]; return {...d,tx:d.x,ty:d.y,x:was&&!still.matches?was.x:d.x,y:was&&!still.matches?was.y:d.y}; });
+}
+const f1=v=>v.toFixed(1);
+let el={};
+function overlay(){
+  ov.setAttribute("viewBox",`0 0 ${W} ${H}`); const O=C.orbit, ring=(from,to)=>{ let d=""; for(let a=from;a<=to;a+=3){ const p=project([O*Math.sin(a*RAD),0,O*Math.cos(a*RAD)]); d+=(d?"L":"M")+f1(p[0])+" "+f1(p[1]); } return d; };
+  const b=project(C.ball), pts=[]; for(const y of [0,BH]) for(const [p,q] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ const [x,z]=fromBox(p*BA,q*BA); pts.push(project([x,y,z])); }
+  pts.sort((p,q)=>p[0]-q[0]||p[1]-q[1]); const half=l=>{ const h=[]; for(const p of l){ while(h.length>1&&(h.at(-1)[0]-h.at(-2)[0])*(p[1]-h.at(-2)[1])-(h.at(-1)[1]-h.at(-2)[1])*(p[0]-h.at(-2)[0])<=0) h.pop(); h.push(p); } h.pop(); return h; };
+  const hull=[...half(pts),...half([...pts].reverse())].map(p=>f1(p[0])+","+f1(p[1])).join(" ");
+  ov.innerHTML=`<mask id="behind" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="white"/>${C.ball[0]<100?`<circle cx="${f1(b[0])}" cy="${f1(b[1])}" r="${f1(R*C.k*1.02*C.dist/(C.dist-dot([C.ball[0],C.ball[1]-C.T[1],C.ball[2]],C.V)))}" fill="black"/>`:""}<polygon points="${hull}" fill="black"/></mask>
+  <path class="orbit" mask="url(#behind)" d="${ring(0,360)}Z"/><g id="riseg"><path class="rise" id="rise"/><circle class="foot" id="foot" r="3.5"/></g><g id="names"></g><g id="lamp"><circle class="glow" r="19"/><circle class="lamp" r="9"/><path class="rays" d="${[0,1,2,3,4,5,6,7].map(i=>{ const a=i*45*RAD; return `M${f1(12.5*Math.cos(a))} ${f1(12.5*Math.sin(a))}L${f1(16*Math.cos(a))} ${f1(16*Math.sin(a))}`; }).join("")}"/></g>`;
+  el={}; ov.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+}
+const lampAt=(az=S.az,e=S.el)=>{ const l=sun(az,e); return project([l[0]*C.orbit,l[1]*C.orbit,l[2]*C.orbit]); };
+function marks(){
+  const p=lampAt(); el.lamp.setAttribute("transform",`translate(${f1(p[0])} ${f1(p[1])})`);
+  let d=""; for(let e=0;e<=S.el;e+=2.5){ const q=lampAt(S.az,e); if(hyp(q[0]-p[0],q[1]-p[1])<20) break; d+=(d?"L":"M")+f1(q[0])+" "+f1(q[1]); } el.rise.setAttribute("d",d);
+  const q=lampAt(S.az,0); el.foot.setAttribute("cx",f1(q[0])); el.foot.setAttribute("cy",f1(q[1]));
+  if(Math.abs(S.az)>90) el.riseg.setAttribute("mask","url(#behind)"); else el.riseg.removeAttribute("mask");
+  place(anchors(),p); glide();
+}
+let gliding=0;
+function drawNames(){
+  const at=c=>{ const l=c.x-c.w/2, t=c.y-CH/2; return [clamp(c.ax,l+8,l+c.w-8),clamp(c.ay,t,t+CH)]; };
+  el.names.innerHTML=chips.map(c=>{ const [x,y]=at(c), d=`M${f1(c.ax)} ${f1(c.ay)}L${f1(x)} ${f1(y)}`; return `<path class="lead-under" d="${d}"/><path class="lead" d="${d}"/><circle class="dot" cx="${f1(c.ax)}" cy="${f1(c.ay)}" r="4"/>`; }).join("")
+    +chips.map(c=>`<rect class="chip" x="${f1(c.x-c.w/2)}" y="${f1(c.y-CH/2)}" width="${c.w}" height="${CH}" rx="8"/><text x="${f1(c.x)}" y="${f1(c.y+5)}">${c.t}</text>`).join("");
+}
+function glide(){ let far=0; for(const c of chips){ c.x+=(c.tx-c.x)*.3; c.y+=(c.ty-c.y)*.3; if(hyp(c.tx-c.x,c.ty-c.y)<.4){ c.x=c.tx; c.y=c.ty; } else far=1; } drawNames(); if(far&&!gliding) gliding=requestAnimationFrame(()=>{ gliding=0; glide(); }); }
+
+/* ---------- Words ---------- */
+const PLACES=["Front","Front Right","Right","Back Right","Back","Back Left","Left","Front Left"];
+const from=az=>PLACES[(Math.round(az/45)+8)%8];
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+// How light a white surface looks, by the sum behind the article's table, with 15% of even light in the room
+const looks=c=>Math.cbrt(.85*c+.15);
+function words(){
+  let h,p,q,l; const T={anatomy:"Blender Anatomy & Form",merch:"Merch Artwork Design",characters:"Blender Characters & Art",cartoon:"2D Cartoon Animation"};
+  if(S.form==="ball"){ const d=darkShare(), s=Math.round(d*100);
+    if(s<25){ h="Too Little Shadow"; p=s<3?"Almost none of the ball you see is dark, so it looks flat.":`Only ${s}% of the ball you see is dark. Under a quarter, a drawn shadow looks like dirt.`; }
+    else if(s<=40){ h="A Clear Light Side & Dark Side"; p=`${s}% of the ball you see is dark. A quarter to two fifths is a good share for a drawn shadow.`; }
+    else if(s<=60){ h="Close to Half Looks Undecided"; p=`${s}% of the ball you see is dark. A quarter to two fifths is a better share for a drawn shadow.`; }
+    else { h="Mostly in Shadow"; p=`${s}% of the ball you see is dark, and the light side is only a crescent.`; }
+    q=s<25?"The rest of the dark side is turned away from you. Bring the light further round, and the dark side comes into view."
+      :"The light side stays calm, then turns quickly at the shadow edge. Bounced light lifts the dark side a little, and it stays darker than the light side."; l=["merch","anatomy","cartoon"]; }
+  else { const b=boxNames(), near=(x,y)=>Math.abs(looks(x)-looks(y))<.05, len=Math.cos(S.el*RAD)/Math.sin(S.el*RAD);
+    if(b.H===0){ h="Two Sides Match"; p="Both sides face away from the light, so they are about equally dark and the edge between them fades."; }
+    else if(near(b.H,b.L)&&near(b.H,b.top)){ h="All Three Sides Nearly Match"; p=`The top gets ${pct(b.top)} of the light and the two sides get ${pct(b.H)} and ${pct(b.L)}. The box looks flat.`; }
+    else if(near(b.H,b.L)){ h="Two Sides Match"; p=`The two sides get ${pct(b.H)} and ${pct(b.L)} of the light. They look alike, so the box starts to look flat.`; }
+    else if(near(b.H,b.top)||near(b.L,b.top)){ h="The Top & a Side Match"; const m=near(b.H,b.top)?b.H:b.L; p=`The top gets ${pct(b.top)} of the light and one side gets ${pct(m)}. They look alike, so the box starts to look flat.`; }
+    else { h="Three Values Make it Solid"; p=`The top gets ${pct(b.top)} of the light, the light side ${pct(b.H)} and the dark side ${pct(b.L)}. Each side is clearly different.`; }
+    q=`The thrown shadow begins where the box stands. It is sharp there and softer further away, and it reaches ${len.toFixed(1)} times the height of the box.`; l=["anatomy","characters","cartoon"]; }
+  const ls=l.map(k=>link(k,T[k])).join("");
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${ls?`<div class="links">${ls}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}, seenWords=new Set(); let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const form of ["ball","box"]) for(let az=-180;az<=180;az+=10) for(let e=ELMIN;e<=ELMAX;e+=3){ Object.assign(S,{form,az,el:e}); L=sun(); const w=words(), k=w.replace(/\d/g,"0"); if(seenWords.has(k)) continue; seenWords.add(k); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); L=sun(); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Drawing it all ---------- */
+// While the light moves on a slow machine the picture is drawn at half size, and sharp again as soon as it rests.
+let asked=0, rest=0, cost=0; const ask=()=>{ if(!asked) asked=requestAnimationFrame(()=>{ asked=0; update(true); }); };
+function update(moving){
+  clearTimeout(rest); const quick=moving&&buf.lo&&cost>24, t=performance.now(); paint(quick?buf.lo:buf.hi);
+  if(quick) rest=setTimeout(()=>paint(buf.hi),140); else cost=performance.now()-t;
+  marks();
+  $("az").value=S.az; $("el").value=S.el; $("azv").textContent=from(S.az); $("elv").textContent=Math.round(S.el)+"°";
+  $("az").setAttribute("aria-valuetext",from(S.az)); $("el").setAttribute("aria-valuetext",Math.round(S.el)+" degrees above the ground");
+  document.querySelectorAll("[data-form]").forEach(b=>{ const on=b.dataset.form===S.form; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+function build(){ W=stage.clientWidth; layout(); stage.style.height=H+"px"; palette(); chips=[]; const q=clamp(window.devicePixelRatio||1,1,2); buf={hi:survey(q),lo:survey(q/2)}; overlay(); update(); hold(); }
+
+/* ---------- Hands ---------- */
+function choose(form){ S.form=form; if(C.wide) ask(); else build(); }
+// The lamp stays under the finger. Pulled past the side of its ring it carries on round to the back, as a wheel does.
+// x is how far the lamp stands to the side and y how high it looks, both as shares of the ring's radius.
+let grab=null; const wrap=a=>((a+180)%360+360)%360-180;
+const lampY=(az,e)=>Math.sin(e*RAD)*C.U[1]+Math.cos(e*RAD)*Math.max(0,Math.cos(az*RAD))*C.U[2];
+function pull(x,y,back,side){                             // side is how far out the ring reached when the lamp was taken up
+  let az=S.az, e=S.el; for(let i=0;i<12;i++){
+    const w=Math.cos(e*RAD), past=Math.abs(x)-Math.max(w,side), over=past>.002, a=Math.asin(clamp(over?1-past/w:Math.abs(x)/w,-1,1))/RAD*Math.sign(x||1);
+    az=back!==over?wrap(180-a):a;
+    const q=-Math.max(0,Math.cos(az*RAD))*C.U[2], m=hyp(C.U[1],q); e=clamp((e+(Math.asin(clamp(y/m,-1,1))+Math.atan2(q,C.U[1]))/RAD)/2,ELMIN,ELMAX); }
+  S.az=az; S.el=e; }
+stage.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); stage.classList.add("is-held"); grab={px:e.clientX,py:e.clientY,x:Math.cos(S.el*RAD)*Math.sin(S.az*RAD),y:lampY(S.az,S.el),back:Math.abs(S.az)>90,side:Math.cos(S.el*RAD)}; });
+stage.addEventListener("pointermove",e=>{ if(!grab) return; const r=C.orbit*C.k; pull(grab.x+(e.clientX-grab.px)/r,grab.y-(e.clientY-grab.py)/r,grab.back,grab.side); ask(); });
+for(const n of ["pointerup","pointercancel"]) stage.addEventListener(n,()=>{ grab=null; stage.classList.remove("is-held"); });
+stage.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+$("az").addEventListener("input",e=>{ S.az=+e.target.value; ask(); });
+$("el").addEventListener("input",e=>{ S.el=+e.target.value; ask(); });
+document.querySelectorAll("[data-form]").forEach(b=>b.addEventListener("click",()=>choose(b.dataset.form)));
+$("reset").addEventListener("click",()=>{ Object.assign(S,HOME); choose(HOME.form); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+light.addEventListener("change",build);
+build();
+document.fonts.ready.then(()=>{ hold(); chips=[]; marks(); });
+</script>
+</body>
+</html>

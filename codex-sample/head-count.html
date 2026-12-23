@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counting in Heads</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --fill:var(--purple); --on-head:var(--purple-dark); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --fill:var(--purple-lightest); --on-head:var(--surface); } }
+  /* A finger may scroll the page from the drawing, except on the dummy. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums lining-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  .floor{stroke:var(--text-muted);stroke-width:2;stroke-linecap:round;}
+  .skull{stroke:var(--text-muted);stroke-opacity:.5;stroke-width:1;}
+  .chin{fill:none;stroke:var(--text);stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round;} .chin.ref{stroke:var(--hi);}
+  .body path,.body circle,.body ellipse{fill:var(--fill);stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round;}
+  .body .skullcap{fill:var(--accent);}
+  .ref.body path,.ref.body circle,.ref.body ellipse{fill:var(--surface);stroke:var(--text-muted);}
+  .ref.body .skullcap{fill:var(--hi);stroke:var(--hi);}
+  .rule path{fill:none;stroke:var(--accent);stroke-width:1.5;} .rule .first{fill:var(--accent);}
+  .rule.ref path{stroke:var(--hi);} .rule.ref .first{fill:var(--hi);}
+  .rule text{text-anchor:middle;} .rule .on{font-weight:700;fill:var(--on-head);}
+  .rule.ref .on{fill:var(--page);}
+  .top{fill:var(--emerald);stroke:var(--emerald-lightest);stroke-width:1.5;stroke-linejoin:round;}
+  .topline{stroke:var(--emerald-lightest);stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round;fill:none;}
+  .grip{fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  #hand{cursor:ns-resize;touch-action:none;fill:transparent;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  #count{flex:1;width:0;min-width:0;height:40px;} #count:focus-visible{outline-offset:-4px;} #cv{min-width:24px;text-align:right;}
+  .btn-row .btn{flex:1 1 auto;} #reset{width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto auto;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Counting in Heads</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the purple dummy up for more heads, and watch its own head shrink.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Dummy</legend>
+      <div class="control"><label for="count">Heads Tall</label><input type="range" id="count" min="3" max="9" step="0.5"><output class="value" id="cv" for="count"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">On Top</legend><div class="btn-row">
+      <button class="btn" type="button" data-top="bare">Bare</button>
+      <button class="btn" type="button" data-top="hair">Hair</button>
+      <button class="btn" type="button" data-top="hat">Hat</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Blender Characters & Art article. The build, hair and hat are examples.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { anatomy:"#", cartoon:"#", gemini:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #anatomy=abc123;cartoon=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// From the article. Brand characters are 7 heads tall. The rest of the range runs from the mascot to the heroic figure.
+const CAST=7, MIN=3, MAX=9, START=4;
+// Examples. How far the hair and the hat stand above the skull, in heads, and how wide the head is for its height.
+const EXTRA={bare:0,hair:.3,hat:.6}, WIDE=.74;
+const S={ n:START, top:"bare" };
+let shown=START, raf=0;                                            // the count being drawn, which glides to S.n
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const calm=matchMedia("(prefers-reduced-motion: reduce)"), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const f=v=>v.toFixed(2), one=v=>String(+v.toFixed(1)), share=n=>one(100/n)+"%";
+let W=0, G, el={};
+
+/* ---------- Shapes ---------- */
+// A head seen from the front. Its top is the top of the skull and its lowest point is the chin.
+const headPath=(x,y,h)=>{ const w=h*WIDE/2, m=y+h*.42;
+  return `M${f(x)} ${f(y)}C${f(x+w*.62)} ${f(y)} ${f(x+w)} ${f(y+h*.17)} ${f(x+w)} ${f(m)}C${f(x+w)} ${f(y+h*.72)} ${f(x+w*.5)} ${f(y+h)} ${f(x)} ${f(y+h)}C${f(x-w*.5)} ${f(y+h)} ${f(x-w)} ${f(y+h*.72)} ${f(x-w)} ${f(m)}C${f(x-w)} ${f(y+h*.17)} ${f(x-w*.62)} ${f(y)} ${f(x)} ${f(y)}Z`; };
+// A limb. Two circles of different size, joined by the lines that touch both.
+const limb=(x1,y1,r1,x2,y2,r2)=>{ const d=Math.hypot(x2-x1,y2-y1), a=Math.atan2(y2-y1,x2-x1), b=Math.acos((r1-r2)/d);
+  const p=(x,y,r,t)=>`${f(x+r*Math.cos(t))} ${f(y+r*Math.sin(t))}`;
+  return `M${p(x1,y1,r1,a+b)}A${f(r1)} ${f(r1)} 0 1 1 ${p(x1,y1,r1,a-b)}L${p(x2,y2,r2,a-b)}A${f(r2)} ${f(r2)} 0 0 1 ${p(x2,y2,r2,a+b)}Z`; };
+// A block that tapers from one width to another, with round corners.
+const block=(x,y,w1,w2,h,r)=>{ const P=[[x-w1/2,y],[x+w1/2,y],[x+w2/2,y+h],[x-w2/2,y+h]]; let d="";
+  P.forEach((p,i)=>{ const q=P[(i+3)%4], n=P[(i+1)%4], u=(a,b)=>{ const l=Math.hypot(b[0]-a[0],b[1]-a[1]); return [a[0]+(b[0]-a[0])*r/l,a[1]+(b[1]-a[1])*r/l]; }, s=u(p,q), e=u(p,n);
+    d+=`${i?"L":"M"}${f(s[0])} ${f(s[1])}Q${f(p[0])} ${f(p[1])} ${f(e[0])} ${f(e[1])}`; });
+  return d+"Z"; };
+/* One body for every count. It is scaled evenly to fill the space from the chin to the floor, and only the head changes against it.
+   The figures are parts of that space, measured down from the chin and out from the middle. */
+function dummy(x,y0,H,n){
+  const h=H/n, c=y0+h, b=H-h, X=v=>x+v*b, Y=v=>c+v*b, P=d=>`<path d="${d}"/>`; let s="";
+  s+=P(block(x,Y(-.07),.066*b,.08*b,.14*b,.01*b));
+  for(const k of [-1,1]){
+    const L=(x1,y1,r1,x2,y2,r2)=>P(limb(X(k*x1),Y(y1),r1*b,X(k*x2),Y(y2),r2*b)), O=(cx,cy,r)=>`<circle cx="${f(X(k*cx))}" cy="${f(Y(cy))}" r="${f(r*b)}"/>`;
+    s+=L(.157,.105,.030,.178,.262,.023)+L(.181,.300,.023,.196,.432,.015)+`<ellipse cx="${f(X(k*.201))}" cy="${f(Y(.484))}" rx="${f(.018*b)}" ry="${f(.034*b)}"/>`+O(.180,.281,.021)+O(.150,.087,.036);
+    s+=L(.057,.462,.047,.058,.672,.033)+L(.058,.728,.034,.057,.930,.019)+O(.058,.700,.030);
+    s+=P(`M${f(X(k*.028))} ${f(Y(1))}C${f(X(k*.026))} ${f(Y(.965))} ${f(X(k*.040))} ${f(Y(.945))} ${f(X(k*.058))} ${f(Y(.945))}C${f(X(k*.078))} ${f(Y(.945))} ${f(X(k*.096))} ${f(Y(.970))} ${f(X(k*.096))} ${f(Y(1))}Z`);
+  }
+  s+=`<ellipse cx="${f(x)}" cy="${f(Y(.292))}" rx="${f(.072*b)}" ry="${f(.05*b)}"/>`;
+  s+=P(block(x,Y(.325),.165*b,.205*b,.125*b,.035*b))+P(block(x,Y(.05),.255*b,.185*b,.22*b,.045*b));
+  return s+`<path class="skullcap" d="${headPath(x,y0,h)}"/>`;
+}
+// A ruler made of the figure's own head, stacked from the skull to the floor. A half head ends at the floor.
+function ruler(x,y0,H,n,id){
+  const h=H/n, whole=Math.floor(n+1e-6); let s=`<clipPath id="${id}"><rect x="${f(x-h)}" y="${f(y0-2)}" width="${f(2*h)}" height="${f(H+2)}"/></clipPath><g clip-path="url(#${id})">`;
+  for(let i=0;i<Math.ceil(n-1e-6);i++){ const y=y0+i*h; s+=`<path class="${i?"":"first"}" d="${headPath(x,y+1,h-2)}"/>`; if(i<whole) s+=`<text class="${i?"":"on"}" x="${f(x)}" y="${f(y+h*.47+5)}">${i+1}</text>`; }
+  return s+"</g>";
+}
+function topper(x,y0,h,kind){
+  const w=h*WIDE/2, p=(a,b)=>`${f(x+a*w)} ${f(y0+b*h)}`;
+  if(kind==="hair") return `<path class="top" d="M${p(-1.1,.56)}C${p(-1.32,.1)} ${p(-.95,-.3)} ${p(0,-.3)}C${p(.95,-.3)} ${p(1.32,.1)} ${p(1.1,.56)}C${p(.98,.56)} ${p(.9,.46)} ${p(.84,.3)}C${p(.45,.27)} ${p(.0,.2)} ${p(-.3,.1)}C${p(-.45,.2)} ${p(-.65,.27)} ${p(-.84,.3)}C${p(-.9,.46)} ${p(-.98,.56)} ${p(-1.1,.56)}Z"/>`;
+  if(kind==="hat") return `<path class="top" d="M${p(-.86,.2)}C${p(-.6,-.1)} ${p(-.28,-.42)} ${p(-.12,-.56)}Q${p(0,-.64)} ${p(.12,-.56)}C${p(.28,-.42)} ${p(.6,-.1)} ${p(.86,.2)}Z"/><path class="top" d="M${p(-1.6,.24)}C${p(-1.1,.1)} ${p(1.1,.1)} ${p(1.6,.24)}C${p(1.1,.36)} ${p(-1.1,.36)} ${p(-1.6,.24)}Z"/>`;
+  return "";
+}
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=560, k=wide?Math.min(1.25,W/604):Math.min(1.5,W/260), mid=W/2;
+  const H=wide?(W>=900?290:282):228, y0=wide?(W>=900?72:68):60, fl=y0+H, SH=fl+(wide?84:112);
+  G= wide?{wide,H,y0,fl,r:mid-240*k,d:mid-117*k,rd:mid+117*k,rr:mid+240*k,a:mid-(W>=900?54:46),b:mid+(W>=900?54:46)}
+        :{wide,H,y0,fl,r:mid-98*k,d:mid-22*k,rd:mid+76*k,a:mid+27*k};
+  const c1=(G.r+G.d)/2, c2=wide?(G.rd+G.rr)/2:G.rd, m=wide?20:10, cy=y0+H/CAST;
+  let s=`<svg viewBox="0 0 ${W} ${SH}" width="${W}" height="${SH}" role="img" aria-label="Two plain measuring dummies of the same height. The purple one is measured in its own heads, from 3 to 9. The other one is 7 heads tall, like our cast.">
+  <path class="skull" d="M${m} ${y0}H${W-m}"/><path class="floor" d="M${m} ${fl+1}H${W-m}"/>`;
+  s+=`<g class="rule" id="rule"></g><g class="body" id="body"></g><g id="cap"></g>`;
+  if(wide) s+=`<g class="rule ref">${ruler(G.rr,y0,H,CAST,"c2")}</g>`;
+  s+=`<g class="body ref">${dummy(G.rd,y0,H,CAST)}</g>`;
+  s+=`<path class="chin" id="chin"/><path class="chin ref" d="M${wide?G.b+40:G.rd-H*.17} ${cy}H${wide?G.rr+H/CAST/2+4:G.rd+H*.17}"/><path class="grip" id="grip" d="M-4 -5l4 -4l4 4M-4 5l4 4l4 -4"/>`;
+  if(wide) s+=`<text x="${(G.rd+G.rr)/2}" y="${y0-9}" text-anchor="middle">Top of Skull</text><text class="head" id="ct" x="${G.a}" >Chin</text><text class="hi" x="${G.b+34}" y="${cy+5}" text-anchor="end">Chin</text><path class="topline" id="tl"/><text class="head" id="tt" x="${G.a}"></text>`;
+  s+=`<text class="head" x="${c1}" y="${fl+26}" text-anchor="middle">Your Dummy</text><text class="head" id="n1" x="${c1}" y="${fl+48}" text-anchor="middle"></text><text id="p1" x="${c1}" y="${fl+70}" text-anchor="middle"></text>`;
+  s+=`<text class="head" x="${c2}" y="${fl+26}" text-anchor="middle">Our Cast</text><text class="hi" x="${c2}" y="${fl+48}" text-anchor="middle">7 Heads Tall</text><text x="${c2}" y="${fl+70}" text-anchor="middle">${part(CAST)}</text>`;
+  if(!wide) s+=`<path class="skull" d="M${mid-98} ${fl+93}h18"/><text x="${mid-74}" y="${fl+98}">Top of Skull</text><path class="chin" d="M${mid+36} ${fl+93}h18"/><text x="${mid+61}" y="${fl+98}">Chin</text>`;
+  s+=`<rect id="hand" x="0" y="0" width="${wide?mid-52:G.a+7}" height="${fl}"/>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(true); hold();
+}
+const part=n=>G.wide?`The head is ${share(n)} of the height`:`Head ${share(n)}`;
+
+/* ---------- Drawing ---------- */
+function draw(){
+  const {H,y0,r,d,a,wide}=G, n=shown, h=H/n, c=y0+h;
+  el.rule.innerHTML=ruler(r,y0,H,n,"c1"); el.body.innerHTML=dummy(d,y0,H,n); el.cap.innerHTML=topper(d,y0,h,S.top);
+  el.chin.setAttribute("d",`M${f(r-h*WIDE/2)} ${f(c)}H${f(wide?a-6:a-10)}`);
+  el.grip.setAttribute("transform",`translate(${f(wide?a+42:a)} ${f(c)})`);
+  if(wide){ el.ct.setAttribute("y",f(c+5)); const e=EXTRA[S.top], y=y0-e*h;
+    el.tl.setAttribute("d",e?`M${f(d)} ${f(y)}H${f(a-6)}`:""); el.tt.textContent=e?`With ${S.top==="hair"?"Hair":"Hat"}`:""; el.tt.setAttribute("y",f(Math.min(y+5,y0-6))); }
+}
+function glide(){
+  cancelAnimationFrame(raf); const from=shown, to=S.n, t0=performance.now();
+  if(calm.matches||from===to){ shown=to; draw(); return; }
+  const step=t=>{ const u=clamp((t-t0)/200,0,1), e=1-Math.pow(1-u,3); shown=u<1?from+(to-from)*e:to; draw(); if(u<1) raf=requestAnimationFrame(step); };
+  raf=requestAnimationFrame(step);
+}
+function update(now){
+  if(now===true){ cancelAnimationFrame(raf); shown=S.n; draw(); } else glide();
+  el.n1.textContent=`${one(S.n)} Heads Tall`; el.n1.setAttribute("class",S.n===CAST?"hi":"head"); el.p1.textContent=part(S.n);
+  $("count").value=S.n; $("cv").textContent=one(S.n); $("count").setAttribute("aria-valuetext",one(S.n)+" heads tall");
+  document.querySelectorAll("[data-top]").forEach(b=>{ const on=b.dataset.top===S.top; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const n=S.n; let h,p,q;
+  if(n<=4){ h="A Cute Mascot"; p="A large head on a small body reads as cute. This range is a proposal and not a law."; }
+  else if(n<CAST){ h="Between a Mascot & Our Cast"; p="The head is still larger than our cast’s. More heads read as more grown up."; }
+  else if(n===CAST){ h="Our Cast"; p="Brand characters are 7 heads tall, in 2D and in 3D. The two dummies now match."; }
+  else if(n===7.5){ h="A Normal Adult"; p="This count comes from a drawing book by Andrew Loomis, printed in 1943."; }
+  else if(n===8){ h="The Art Ideal"; p="This is one head more than our cast. More heads in the same height read as elegant."; }
+  else if(n<9){ h="Between the Ideal & the Heroic"; p="The head is now clearly smaller than our cast’s, and the body takes up the rest."; }
+  else { h="A Heroic Figure"; p="The head is at its smallest here, and the body takes up the rest of the height."; }
+  if(S.top==="bare") q=n===CAST?"Both dummies are equally tall, and their heads are the same size.":"Both dummies are equally tall. Only the head’s share of the height is different.";
+  else { const w=S.top; q=`The ${w} does not count. It lifts the outline to ${one(n+EXTRA[w])} heads, and the figure is still ${one(n)}.`; }
+  const l=link("anatomy","Read Anatomy & Form")+link("cartoon","Read 2D Animation")+link("gemini","Read Image Prompts");
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const t in EXTRA) for(let n=MIN;n<=MAX;n+=.5){ S.n=n; S.top=t; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function set(n){ n=clamp(Math.round(n*2)/2,MIN,MAX); if(n!==S.n){ S.n=n; update(); } }
+function wire(){
+  const e=el.hand; let y,n;
+  e.addEventListener("pointerdown",v=>{ v.preventDefault(); e.setPointerCapture(v.pointerId); y=v.clientY; n=S.n; });
+  e.addEventListener("pointermove",v=>{ if(e.hasPointerCapture(v.pointerId)) set(n+(y-v.clientY)/30); });
+  e.addEventListener("touchstart",v=>v.preventDefault(),{passive:false});
+}
+$("count").addEventListener("input",e=>set(+e.target.value));
+document.querySelectorAll("[data-top]").forEach(b=>b.addEventListener("click",()=>{ S.top=b.dataset.top; update(); }));
+$("reset").addEventListener("click",()=>{ S.n=START; S.top="bare"; update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

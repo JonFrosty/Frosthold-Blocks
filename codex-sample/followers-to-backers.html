@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From Followers to Backers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --yes:var(--emerald-light); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --yes:var(--emerald); } .btn.is-on{color:var(--surface);} .control .value{color:var(--text);} }
+  /* A finger may scroll the page from the drawing, except on the two columns that can be dragged. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .big{font-family:var(--display);font-weight:500;font-size:22px;fill:var(--text);font-variant-numeric:lining-nums;}
+  svg .goal{font-weight:700;fill:var(--hi);paint-order:stroke;stroke:var(--page);stroke-width:5;stroke-linejoin:round;}
+  .plot{fill:var(--surface);}
+  .crowd{fill:var(--accent);} .yes{fill:var(--yes);}
+  .s-crowd{stop-color:var(--accent);} .s-yes{stop-color:var(--yes);}
+  .flow{fill-opacity:.34;}
+  .edge{fill:none;stroke-width:2;}
+  .floor{stroke:var(--text-muted);stroke-opacity:.5;stroke-width:1;}
+  .grid{stroke:var(--text-muted);stroke-opacity:.25;stroke-width:1;}
+  .short{fill:none;stroke:var(--text-muted);stroke-width:1.5;stroke-dasharray:4 5;}
+  .line{stroke:var(--hi);stroke-width:3;stroke-linecap:round;}
+  .hold{cursor:ns-resize;touch-action:none;} .grab{fill:transparent;}
+  .knob{fill:var(--hi);stroke:var(--surface);stroke-width:2;transition:r var(--t-fast) var(--ease);}
+  .hold:hover .knob,.hold.is-held .knob{r:11px;}
+  /* controls. The label and value sit above each slider, so every label in a row shares one baseline */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .set{display:grid;grid-template-columns:1fr;gap:var(--s2) var(--s4);}
+  .control{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s2);align-content:start;}
+  .control .label,.control label{white-space:nowrap;}
+  .control .value{text-align:right;min-width:0;white-space:nowrap;}
+  .control input{grid-column:1/-1;width:100%;height:40px;} .control input:focus-visible{outline-offset:0;}
+  .control .btn-row,.control .btn-only{grid-column:1/-1;}
+  .btn-row{flex-wrap:nowrap;} .btn{white-space:nowrap;} .btn-row .btn{flex:1 1 0;padding-left:var(--s2);padding-right:var(--s2);}
+  @media (min-width:620px){
+    .controls{grid-template-columns:1fr auto;} #g-crowd{grid-column:1/-1;}
+    #g-crowd .set{grid-template-columns:minmax(max-content,1fr) minmax(max-content,1fr) auto;} #g-money .set{grid-template-columns:1fr 1fr;} #reset{min-width:120px;}
+  }
+  @media (min-width:1240px){ .controls{grid-template-columns:1.8fr 1fr auto;} #g-crowd{grid-column:auto;} #reset{min-width:90px;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p{text-wrap:pretty;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">From Followers to Backers</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the crowd or the gold line, change the share, and watch the money.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group" id="g-crowd"><legend class="control-group-title">The Crowd</legend><div class="set">
+      <div class="control"><label for="f">Followers</label><output class="value" id="fv" for="f"></output><input type="range" id="f" min="100" max="4000" step="50"></div>
+      <div class="control"><label for="s">Share Who Back</label><output class="value" id="sv" for="s"></output><input type="range" id="s" min="1" max="30" step="1"></div>
+      <div class="control"><span class="label" id="al">Gamefound’s Averages</span><div class="btn-row" role="group" aria-labelledby="al">
+        <button class="btn" type="button" data-set="none">No Gift</button>
+        <button class="btn" type="button" data-set="gift">With a Gift</button>
+      </div></div>
+    </div></fieldset>
+    <fieldset class="control-group" id="g-money"><legend class="control-group-title">The Money</legend><div class="set">
+      <div class="control"><label for="p">Average Pledge</label><output class="value" id="pv" for="p"></output><input type="range" id="p" min="10" max="100" step="5"></div>
+      <div class="control"><label for="g">Goal</label><output class="value" id="gv" for="g"></output><input type="range" id="g" min="1000" max="20000" step="500"></div>
+    </div></fieldset>
+    <fieldset class="control-group" id="g-dia"><legend class="control-group-title">The Diagram</legend>
+      <div class="control"><span class="label" id="rl">Start Again</span><button class="btn btn-only" id="reset" type="button">Reset</button></div>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">Example figures, and not a plan. The averages are Gamefound’s own, from April 2025.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { adverts:"#", funding:"#", pricing:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #adverts=abc123;funding=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The starting figures are round examples. AVERAGES are the two rows Gamefound published for projects under US$ 500 000.
+const FIRST={ f:2000, s:.1, p:40, g:10000, set:"" };
+const AVERAGES={ none:{f:1803,b:401}, gift:{f:3554,b:615} };
+const FMAX=4000, DOT=20, COLS=8, ROWS=FMAX/DOT/COLS;          // one dot is 20 people, and a full column is 4 000
+const TOPS=[20000,40000,80000,120000];                        // the money scale takes the first of these that fits
+const S={...FIRST};
+// The whole sum. Followers times the share gives the backers, and backers times the pledge gives the money.
+const backers=()=>Math.round(S.f*S.s), money=()=>backers()*S.p;
+const scaleFor=m=>TOPS.find(t=>m<=t)||TOPS[TOPS.length-1];
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f1=v=>v.toFixed(1);
+const nb="\u00A0", n=v=>String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g,nb), gbp=v=>"£"+nb+n(v), pc=v=>Math.round(v*100)+"%";
+const target=()=>({ f:S.f, b:backers(), m:money(), g:S.g, top:scaleFor(money()) });
+let W=0, G, el={}, D=target(), raf=0;                         // D is what is drawn while it glides to the target
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=520, big=W>=900, m=wide?26:16, y=wide?68:72, row=big?9:wide?7.5:8, h=ROWS*row, pad=wide?6:0;
+  const cell=big?10:wide?8.5:5.4, cw=COLS*cell+2*pad, mw=big?110:wide?84:42, axis=wide?70:50, foot=y+h, H=foot+(wide?35:60);
+  const gap=(W-m-(wide?14:3)-2*cw-mw-axis)/2, A={x:m,w:cw}, B={x:m+cw+gap,w:cw}, M={x:m+2*cw+2*gap,w:mw};
+  const r=Math.min(cell,row)*.4;
+  G={A,B,M,y,h,foot,row,cell,pad,r,wide,YP:v=>foot-v/FMAX*h};
+  const plot=p=>`<path class="plot" d="M${f1(p.x)} ${foot}V${y+2}a8 8 0 0 1 8 -8h${f1(p.w-16)}a8 8 0 0 1 8 8V${foot}Z"/>`;
+  const head=(p,t,id)=>`<text class="head" x="${f1(p.x)}" y="22">${t}</text><text class="big" id="${id}" x="${f1(p.x)}" y="50"></text>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A crowd of followers narrows to the few who back, and their pledges add up to a column of money beside a goal line.">
+  <defs><linearGradient id="fl" x1="0" x2="1"><stop class="s-crowd" offset="0"/><stop class="s-yes" offset="1"/></linearGradient>
+  <linearGradient id="ed" gradientUnits="userSpaceOnUse" x1="${f1(A.x+cw)}" x2="${f1(B.x)}" y1="0" y2="0"><stop class="s-crowd" offset="0"/><stop class="s-yes" offset="1"/></linearGradient>
+  <clipPath id="cm"><rect x="${f1(M.x)}" y="${y-6}" width="${mw}" height="${h+16}" rx="8"/></clipPath></defs>
+  ${plot(A)}${plot(B)}${plot(M)}${head(A,"Followers","ft")}${head(B,"Backers","bt")}${head(M,"Pledged","mt")}`;
+  if(wide) s+=`<text id="st" x="${f1((A.x+cw+B.x)/2)}" y="50" text-anchor="middle"></text><text id="pt" x="${f1((B.x+cw+M.x)/2)}" y="50" text-anchor="middle"></text>`;
+  s+=`<path class="flow" fill="url(#fl)" id="w1"/><path class="flow yes" id="w2"/><path class="edge" stroke="url(#ed)" id="e1"/><path class="edge" stroke="var(--yes)" id="e2"/>
+  <path class="crowd" id="da"/><path class="yes" id="db"/><path class="yes" id="dc"/>
+  <g clip-path="url(#cm)"><rect class="yes" id="bar" x="${f1(M.x)}" width="${mw}"/></g><rect class="short" id="gap" x="${f1(M.x+1)}" width="${mw-2}"/>`;
+  for(let i=0;i<=4;i++){ const ty=foot-i/4*h; if(i&&wide) s+=`<path class="grid" d="M${f1(M.x+mw)} ${f1(ty)}h6"/>`; s+=`<text data-t="${i}" x="${f1(M.x+mw+(wide?12:5))}" y="${f1(ty+5)}"></text>`; }
+  s+=`<path class="floor" d="M${f1(A.x)} ${foot+.5}H${f1(M.x+mw)}"/>`;
+  s+=`<text x="${f1(A.x)}" y="${foot+25}">1 dot is 20 people</text>`;
+  s+= wide?`<text class="head" id="dt" x="${f1(M.x+mw)}" y="${foot+25}" text-anchor="end"></text>`:`<text class="head" id="dt" x="${f1(M.x+mw+axis)}" y="${foot+48}" text-anchor="end"></text>`;
+  s+=`<g class="hold" id="hf"><rect class="grab" x="${f1(A.x-22)}" y="${y-22}" width="${f1(cw+22)}" height="${h+22}"/><g id="kf"><circle class="grab" cx="${f1(A.x-4)}" r="22"/><circle class="knob" cx="${f1(A.x-4)}" r="9"/></g></g>`;
+  s+=`<g class="hold" id="hg"><rect class="grab" x="${f1(M.x-22)}" y="${y-22}" width="${f1(mw+22)}" height="${h+22}"/><g id="kg"><path class="line" d="M${f1(M.x)} 0H${f1(M.x+mw)}"/><circle class="grab" cx="${f1(M.x)}" r="22"/><circle class="knob" cx="${f1(M.x)}" r="9"/>${wide?`<text class="goal" id="gt" x="${f1(M.x-18)}" y="5" text-anchor="end"></text>`:""}</g></g>`;
+  if(!wide) s+=`<text class="goal" id="gt" x="${f1(A.x)}" y="${foot+48}"></text>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e); el.ticks=[...stage.querySelectorAll("[data-t]")];
+  wire(); D=target(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+// Dots from amount a to amount b, filled row by row from the floor. A part of a dot is drawn as a slice, and a sliver is left out.
+function dots(p,a,b){
+  const {cell,row,pad,r,foot}=G; let d="";
+  for(let i=Math.floor(a);i<b;i++){ const u=Math.max(0,a-i), v=Math.min(1,b-i); if(v-u<.16) continue;
+    const x=p.x+pad+cell*(i%COLS+.5), y=foot-row*(Math.floor(i/COLS)+.5);
+    if(v-u>.84){ d+=`M${f1(x-r)} ${f1(y)}a${r} ${r} 0 1 1 ${2*r} 0a${r} ${r} 0 1 1 ${-2*r} 0Z`; continue; }
+    const q=t=>`${(x+r*Math.sin(2*Math.PI*t)).toFixed(2)} ${(y-r*Math.cos(2*Math.PI*t)).toFixed(2)}`;
+    d+=`M${f1(x)} ${f1(y)}L${q(u)}A${r} ${r} 0 ${v-u>.5?1:0} 1 ${q(v)}Z`; }
+  return d;
+}
+function draw(){
+  const {A,B,M,y,h,foot,YP,wide}=G, YM=v=>foot-Math.min(v,D.top)/D.top*h, ya=YP(D.f), yb=YP(D.b), ym=YM(D.m), yg=YM(D.g);
+  const curve=(x0,y0,x1,y1)=>`M${f1(x0)} ${f1(y0)}C${f1((x0+x1)/2)} ${f1(y0)} ${f1((x0+x1)/2)} ${f1(y1)} ${f1(x1)} ${f1(y1)}`;
+  const c1=curve(A.x+A.w,ya,B.x,yb), c2=curve(B.x+B.w,yb,M.x,ym);
+  el.e1.setAttribute("d",c1); el.e2.setAttribute("d",c2);
+  el.w1.setAttribute("d",c1+`V${foot}H${f1(A.x+A.w)}Z`); el.w2.setAttribute("d",c2+`V${foot}H${f1(B.x+B.w)}Z`);
+  el.db.setAttribute("d",dots(A,0,D.b/DOT)); el.da.setAttribute("d",dots(A,D.b/DOT,D.f/DOT)); el.dc.setAttribute("d",dots(B,0,D.b/DOT));
+  el.bar.setAttribute("y",f1(ym)); el.bar.setAttribute("height",f1(foot-ym));
+  const miss=ym-yg; el.gap.setAttribute("y",f1(yg)); el.gap.setAttribute("height",f1(Math.max(0,miss))); el.gap.style.display=miss>3?"":"none";
+  el.kf.setAttribute("transform",`translate(0 ${f1(ya)})`); el.kg.setAttribute("transform",`translate(0 ${f1(yg)})`);
+}
+function update(glide){
+  const T=target(), b=T.b, diff=T.m-S.g;
+  el.ft.textContent=n(S.f); el.bt.textContent=n(b); el.mt.textContent=gbp(T.m); el.gt.textContent="Goal "+gbp(S.g);
+  if(el.st){ el.st.textContent=pc(S.s)+" Back"; el.pt.textContent=gbp(S.p)+" Each"; }
+  el.dt.textContent=diff===0?"Goal Met":gbp(Math.abs(diff))+(diff<0?" Short":" Over");
+  el.ticks.forEach(t=>{ const v=+t.dataset.t/4*T.top; t.textContent=G.wide?gbp(v):v?"£"+nb+v/1000+"k":gbp(0); });
+  for(const [k,v,t] of [["f",S.f,n(S.f)],["s",S.s*100,pc(S.s)],["p",S.p,gbp(S.p)],["g",S.g,gbp(S.g)]]){ $(k).value=v; $(k+"v").textContent=t; $(k).setAttribute("aria-valuetext",t); }
+  document.querySelectorAll("[data-set]").forEach(e=>{ const on=e.dataset.set===S.set; e.classList.toggle("is-on",on); e.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+  cancelAnimationFrame(raf);
+  if(!glide) Object.assign(D,{...T,top:D.top});                // the hand is followed at once, and only a new scale glides
+  if(still.matches) D=T;
+  draw(); if(Object.keys(T).every(k=>T[k]===D[k])) return;
+  const from={...D}, t0=performance.now();
+  const go=t=>{ const u=clamp((t-t0)/300,0,1), k=1-(1-u)**3; for(const q in T) D[q]=u<1?from[q]+(T[q]-from[q])*k:T[q]; draw(); if(u<1) raf=requestAnimationFrame(go); };
+  raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+const people=(v,w)=>`${n(v)} ${w}${v===1?"":"s"}`;
+// Rounded up to three figures, because it is a rough answer.
+const about=v=>{ const k=10**Math.max(0,Math.floor(Math.log10(v))-2); return Math.ceil(v/k-1e-6)*k; };
+function words(){
+  const b=backers(), m=money(), d=m-S.g, need=Math.ceil(S.g/S.p), crowd=about(need/S.s);
+  const h=d<0?`The Goal is ${gbp(-d)} Away`:d===0?"The Goal is Met Exactly":`The Goal is Met, with ${gbp(d)} to Spare`;
+  const p=`${n(b)} of ${n(S.f)} followers ${b===1?"backs":"back"}, and ${n(S.f-b)} do not. At ${gbp(S.p)} each, that comes to ${gbp(m)}.`;
+  const q=`The goal needs ${people(need,"backer")}, so about ${people(crowd,"follower")} at this share.`;
+  const t=S.set==="gift"?"The gift lowered the share from 22% to 17%, yet the backers rose from 401 to 615."
+    :S.set==="none"?`The average without a gift, for projects under US$${nb}500${nb}000. Now try With a Gift.`
+    :d<0?"If a Regular campaign misses its goal, no backer is charged."
+    :"No share for clothing was found, so try a lower one and see if the goal holds.";
+  const l=link("adverts","Read about Adverts")+link("funding","Read about Funding")+link("pricing","Read about Pricing");
+  return `<h3>${h}</h3><p>${p} ${q}</p><p>${t}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  const all=[...[100,1950,4000].flatMap(f=>[.01,.1,.29].map(s=>({f,s,set:""}))),...Object.keys(AVERAGES).map(average)];
+  for(const c of all) for(const p of [10,45,100]) for(const g of [1000,10500,20000]){ Object.assign(S,c,{p,g}); ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const average=k=>({ f:AVERAGES[k].f, s:AVERAGES[k].b/AVERAGES[k].f, set:k });
+// Leaving an average for your own figures starts from the nearest whole share.
+const own=o=>{ if(S.set){ S.set=""; S.s=Math.round(S.s*100)/100; S.f=Math.round(S.f/50)*50; } Object.assign(S,o); update(); };
+function wire(){
+  const drag=(node,now,set)=>{ let off=0; const at=e=>(G.foot-(e.clientY-stage.getBoundingClientRect().top))/G.h;
+    node.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); node.setPointerCapture(e.pointerId); node.classList.add("is-held");
+      off=at(e)-now(); if(Math.abs(off)*G.h>22){ off=0; set(at(e)); } });          // take hold of the level, or bring it to the hand
+    node.addEventListener("pointermove",e=>{ if(node.hasPointerCapture(e.pointerId)) set(at(e)-off); });
+    ["pointerup","pointercancel"].forEach(k=>node.addEventListener(k,()=>node.classList.remove("is-held")));
+    node.addEventListener("touchstart",e=>e.preventDefault(),{passive:false}); };
+  drag(el.hf,()=>S.f/FMAX,u=>{ const f=clamp(Math.round(u*FMAX/50)*50,100,FMAX); if(f!==S.f) own({f}); });
+  drag(el.hg,()=>S.g/D.top,u=>{ const g=clamp(Math.round(u*D.top/500)*500,1000,20000); if(g!==S.g){ S.g=g; update(); } });
+}
+$("f").addEventListener("input",e=>own({f:+e.target.value}));
+$("s").addEventListener("input",e=>own({s:+e.target.value/100}));
+$("p").addEventListener("input",e=>{ S.p=+e.target.value; update(); });
+$("g").addEventListener("input",e=>{ S.g=+e.target.value; update(); });
+document.querySelectorAll("[data-set]").forEach(b=>b.addEventListener("click",()=>{ Object.assign(S,average(b.dataset.set)); update(true); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,FIRST); update(true); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

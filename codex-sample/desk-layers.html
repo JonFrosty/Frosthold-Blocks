@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Row of Faders, Six Layers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --room:var(--accent); --stay:var(--purple-lightest); --ears:var(--emerald-light); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --stay:var(--purple-700); --room:var(--accent); --ears:var(--emerald); } .btn.is-on{color:var(--surface);} }
+  /* A finger may scroll the page from the captions, but not from the layers or the faders. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;outline:none;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .on{font-weight:700;fill:var(--hi);}
+  svg .name{font-weight:700;fill:var(--text);}
+  .plot{fill:var(--surface);}
+  .cell{fill:var(--surface);} .cell.full{fill:var(--surface-raised);}
+  .room{fill:var(--room);} .stay{fill:var(--stay);} .ears{fill:var(--ears);} .none{fill:var(--surface-raised);}
+  .off{opacity:.3;}
+  .win{fill:none;stroke:var(--hi);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;}
+  .same{fill:none;stroke:var(--text);stroke-width:1.5;}
+  .brace{fill:none;stroke:var(--text-muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;}
+  .plate{fill:var(--surface);} .plate.full{fill:var(--surface-raised);}
+  .slot{stroke:var(--page);stroke-width:4;stroke-linecap:round;}
+  .zero{stroke:var(--text-muted);stroke-opacity:.4;stroke-width:1;}
+  .grip{stroke:var(--purple-dark);stroke-width:2;stroke-linecap:round;}
+  .kept{fill:none;stroke:var(--room);stroke-width:1.5;} .kept.stay{fill:none;stroke:var(--stay);}
+  .lane{fill:var(--text);fill-opacity:.09;}
+  .hit{fill:transparent;touch-action:none;} #rows{cursor:pointer;} #desk{cursor:ns-resize;outline:none;}
+  #ring{fill:none;stroke:none;stroke-width:2;} #desk:focus-visible #ring{stroke:var(--focus);}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .btn-row{flex-wrap:nowrap;gap:var(--s1);} .btn-row .btn{flex:1 1 0;padding-left:0;padding-right:0;min-width:40px;white-space:nowrap;}
+  #reset{width:100%;}
+  .btn[data-mix=ears].is-on{background:var(--ears);}
+  @media (max-width:619px){ .control-group{padding-left:var(--s2);padding-right:var(--s2);} .control-group-title{margin-left:0;} .btn-row{gap:3px;} }
+  @media (min-width:620px){ .controls{grid-template-columns:auto 1fr auto;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">One Row of Faders, Six Layers</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Choose a layer, drag a fader, then press MIX 6 and watch what the faders become.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Layer Keys</legend><div class="btn-row">
+      <button class="btn" type="button" data-layer="A" aria-label="Layer A">A</button>
+      <button class="btn" type="button" data-layer="B" aria-label="Layer B">B</button>
+      <button class="btn" type="button" data-layer="C" aria-label="Layer C">C</button>
+      <button class="btn" type="button" data-layer="D" aria-label="Layer D">D</button>
+      <button class="btn" type="button" data-layer="E" aria-label="Layer E">E</button>
+      <button class="btn" type="button" data-layer="F" aria-label="Layer F">F</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Mix Keys</legend><div class="btn-row">
+      <button class="btn" type="button" data-mix="room" aria-label="LR, the room">LR</button>
+      <button class="btn" type="button" data-mix="ears" aria-label="MIX 6, Red's ears">MIX 6</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Live Sound Mixing skill. The levels are examples, and the Mix strip is left out.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { mixing:"#", effects:"#", drumMics:"#", presenter:"#", liveSound:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #mixing=abc123;effects=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+/* ---------- The desk ----------
+   Every strip as key:[display name, full name, name in a sentence, example level in the room, example send to MIX 6].
+   Only an input channel has a send. A strip that sits on two layers has one key, so it has one level. */
+const STRIP={
+  drumL:["Drum L","First Drum Pair","the first drum pair",-6,-14], drumH:["Drum H","Second Drum Pair","the second drum pair",-9,-18],
+  bass:["Bass","Bass","the bass",-4,-15], egtr:["EGtr","Electric Guitar","the electric guitar",-8,-20], agtr:["AGtr","Acoustic Guitar","the acoustic guitar",-6,-9],
+  keys:["Keys","Keys","the keys",-5,-7], drone:["Drone","Drone","the drone",-12,-16], trx:["Trx","Backing Tracks","the backing tracks",-9,-12],
+  red:["Red","Red Microphone","the Red microphone",-2,3], green:["Green","Green Microphone","the Green microphone",-5,-10], blue:["Blue","Blue Microphone","the Blue microphone",-6,-11],
+  host:["Host","Host","the Host",-3,-8], preach:["Preach","Preacher","the Preacher",-1,-8],
+  cong:["Cong","Congregation Microphone","the congregation microphone",0,-17], click:["Click","Click","the click",0,-6],
+  md1:["MD 1","MD Microphone 1","the first MD microphone",0,-9], md2:["MD 2","MD Microphone 2","the second MD microphone",0,-12], talk:["Talk","Talk Microphone","the talk microphone",-40,-10],
+  phone:["Phone","Phone","the phone",0,-15], laptop:["Laptop","Laptop","the laptop",0,-13], usb:["USB","USB Playback","the USB playback",-7,-22],
+  d1:["Drums","Drums DCA","the Drums DCA",0], d2:["Instru","Instruments DCA","the Instruments DCA",-2], d3:["Keys","Keys DCA","the Keys DCA",-1], d4:["Vox","Vocals DCA","the Vocals DCA",0],
+  d5:["VRVB","Vocal Reverb DCA","the Vocal Reverb DCA",-8], d6:["DELAY","Delay DCA","the Delay DCA",-14], d7:["Band","Band DCA","the Band DCA",0], d8:["Media","Media DCA","the Media DCA",-4],
+  s1:["DRVB","Drum Reverb Send","the drum reverb send",0], s2:["IRVB","Instrument Reverb Send","the instrument reverb send",-3], s3:["KRVB","Keys Reverb Send","the keys reverb send",-12], s4:["VRVB","Vocal Reverb Send","the vocal reverb send",0], s5:["Delay","Vocal Delay Send","the vocal delay send",-2],
+  r1:["DRVB","Drum Reverb Return","the drum reverb return",0], r2:["IRVB","Instrument Reverb Return","the instrument reverb return",0], r3:["KRVB","Keys Reverb Return","the keys reverb return",-9], r4:["VRVB","Vocal Reverb Return","the vocal reverb return",-4], r5:["Delay","Vocal Delay Return","the vocal delay return",-6],
+  main:["Main LR","Main Mix","the main mix",0], lr:["LR","Main Loudspeaker Feed","the main loudspeaker feed",0], over:["OverF","Overflow Loudspeaker Feed","the overflow loudspeaker feed",-7],
+  g1:["Drums","Drums Group","the Drums group",0], g2:["Instru","Instruments Group","the Instruments group",0], g3:["Voc","Vocals Group","the Vocals group",0], g4:["Talk","Talk Group","the Talk group",0],
+  a1:["Drums","Drums In-Ear Mix","the drummer's in-ear mix",-3], a2:["Bass","Bass In-Ear Mix","the bass player's in-ear mix",-5], a3:["EGtr","Electric Guitar In-Ear Mix","the electric guitar's in-ear mix",-2], a4:["AGtr","Acoustic Guitar In-Ear Mix","the acoustic guitar's in-ear mix",-6],
+  a5:["Keys","Keys In-Ear Mix","the keys player's in-ear mix",-4], a6:["Red","Red In-Ear Mix","Red's in-ear mix",-3], a7:["Green","Green In-Ear Mix","Green's in-ear mix",-7], a8:["Blue","Blue In-Ear Mix","Blue's in-ear mix",-5]
+};
+const SEVEN=["d8","host","preach","d5","d6","d7","lr"], LAYERS="ABCDEF", OFF=-40, TOP=10;
+const seq=(at,...k)=>k.map((v,i)=>[at+i,v]);
+// Each layer as [strip number, key], then the groups drawn over the faders as [first, last, words].
+const PLACE={
+  A:seq(3,"drumL","drumH","bass","egtr","agtr","keys","drone","trx","red","green","blue","d1","d2","d3","d4"),
+  B:[...seq(1,"s1","s2","s3","s4"),[6,"s5"],...seq(7,"r1","r2","r3","r4"),[12,"r5"]],
+  C:[...seq(4,"main","lr","over"),...seq(9,"g1","g2","g3","g4")],
+  D:[...seq(1,"a1","a2","a3","a4","a5","a6","a7","a8"),...seq(13,"phone","laptop","usb")],
+  E:seq(5,"d1","d2","d3","d4","d5","d6","d7","d8"),
+  F:[...seq(1,"drone","trx"),...seq(5,"cong","click"),...seq(9,"md1","md2","talk"),...seq(13,"phone","laptop","usb")]
+};
+const BRACES={ A:[[3,10,"Band"],[11,13,"Singers"],[14,17,"DCAs"]], B:[[1,6,"Effect Sends"],[7,12,"Effect Returns"]], C:[[4,6,"Main & Matrices"],[9,12,"Groups"]],
+  D:[[1,8,"In-Ear Mixes"],[13,15,"Media"]], E:[[5,12,"All Eight DCAs"]], F:[[1,15,"Ears Only & Extras"]] };
+const GRID={}; for(const l of LAYERS){ GRID[l]=Array(24).fill(null); PLACE[l].forEach(([n,k])=>GRID[l][n-1]=k); const s=l==="C"?17:18; SEVEN.forEach((k,i)=>GRID[l][s-1+i]=k); }
+const isChannel=k=>!!k&&STRIP[k].length===5, NEVER=["cong","click","md1","md2"], FOLLOWS=["host","preach","phone","laptop","usb"];
+const layersOf=k=>[...LAYERS].filter(l=>GRID[l].includes(k));
+
+const FIRST=()=>({ layer:"A", mix:"room", sel:"red", at:10, moved:false, lv:Object.fromEntries(Object.entries(STRIP).map(([k,v])=>[k,{room:v[3],ears:v[4]}])) });
+let S=FIRST();
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)"), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f1=v=>(+v).toFixed(1);
+const nb="\u00A0", dB=v=>v<=OFF?"Off":(v>0?"+":v<0?"\u2212":"")+Math.abs(v)+nb+"dB";
+// The part a strip plays now. A strip that is not an input channel is dimmed while a MIX key is on.
+const inert=k=>S.mix==="ears"&&!isChannel(k), level=k=>S.lv[k][isChannel(k)?S.mix:"room"];
+const usable=()=>GRID[S.layer].map((k,i)=>k&&!inert(k)?i:-1).filter(i=>i>=0);
+// The chosen strip, or the first one that works when the chosen strip is not on this layer
+// S.at tells two strips apart when a layer shows the same one twice, as Layer E does.
+const cur=()=>{ const u=usable(), g=GRID[S.layer]; if(g[S.at]===S.sel&&u.includes(S.at)) return S.at; const i=g.indexOf(S.sel); return u.includes(i)?i:u[0]; };
+const choose=i=>{ if(i!==cur()) S.moved=false; S.at=i; S.sel=GRID[S.layer][i]; };
+// Fader travel, from 0 at the top to 1 at the bottom. +10 to -10 takes the upper part, as on a real fader.
+const travel=d=>d>=-10?(TOP-d)/20*.62:.62+(-10-d)/30*.38, back=u=>u<=.62?TOP-u/.62*20:-10-(u-.62)/.38*30;
+
+/* ---------- Layout ---------- */
+let W=0, G, el={}, D=null, raf=0;
+function build(){
+  if(stage.clientWidth<200) return; W=stage.clientWidth; const wide=W>=520, big=W>=900, m=14, x0=m+(wide?26:24), xr=W-m-(wide?8:10), rowH=wide?20:22, cellH=wide?15:17, top=36;
+  const cp=(xr-x0)/24, cw=cp-(wide?4:2.4), per=wide?24:12, fp=(xr-x0)/per, plateH=62, run=big?150:wide?112:104;
+  const mapEnd=top+6*rowH, half=wide?0:plateH+run+52, y0=mapEnd+(wide?18:20);
+  const rows=[...LAYERS].map((l,i)=>top+i*rowH);
+  const F=[...Array(24)].map((_,i)=>{ const r=Math.floor(i/per), y=y0+r*half; return { x:x0+fp*(i%per+.5), l:x0+fp*(i%per), cap:y+11, plate:y+24, a:y+24+plateH+16, b:y+24+plateH+run-8, end:y+24+plateH+run+4 }; });
+  const last=F[23].end, lineY=last+26, H=wide?lineY+16:lineY+42;
+  G={wide,F,fp,cp,cw,rows,rowH,cellH,x0,xr,plateH,per,lineY,top,mapEnd,W,m};
+  const capW=Math.min(fp-(wide?6:4),28), capH=14;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="group" aria-label="Six rows show what the six layers hold. The chosen row is under the one row of 24 faders below.">
+  <text class="head" x="${x0}" y="22">What the Desk Holds</text>${wide?`<text x="${xr}" y="22" text-anchor="end">Bars Show the Levels</text>`:""}`;
+  // the six layers
+  s+=`<g id="rows">`;
+  [...LAYERS].forEach((l,r)=>{ const y=rows[r]; s+=`<text data-row="${l}" x="${m}" y="${y+cellH/2+5}">${l}</text>`;
+    for(let i=0;i<24;i++){ const x=x0+cp*i+(cp-cw)/2, k=GRID[l][i]; s+=`<rect class="cell${k?" full":""}" x="${f1(x)}" y="${y}" width="${f1(cw)}" height="${cellH}" rx="2"/>`+(k?`<rect data-c="${k}" data-l="${l}" x="${f1(x)}" width="${f1(cw)}" rx="2"/>`:""); } });
+  s+=`<path class="same" id="same"/><rect class="hit" x="0" y="${top-4}" width="${W}" height="${6*rowH+4}"/></g><path class="win" id="win"/>`;
+  // the faders
+  const slab=r=>{ const f=F[r*per]; return `<rect class="plot" x="${x0-3}" y="${f.plate+plateH+4}" width="${xr-x0+6}" height="${run}" rx="8"/><path class="zero" d="M${x0+2} ${f1(f.a+travel(0)*(f.b-f.a))}H${xr-2}"/><text x="${m}" y="${f1(f.a+travel(0)*(f.b-f.a)+5)}">0</text>`; };
+  s+=`<g id="braces"></g><g id="desk" tabindex="0" role="slider" aria-orientation="vertical" aria-valuemin="${OFF}" aria-valuemax="${TOP}">`;
+  for(let r=0;r<24/per;r++) s+=slab(r);
+  s+=`<rect class="lane" id="lane" width="${f1(fp)}" height="${run}" rx="4"/>`;
+  F.forEach((f,i)=>{ s+=`<rect class="plate" data-p="${i}" x="${f1(f.l+1)}" y="${f.plate}" width="${f1(fp-2)}" height="${plateH}" rx="3"/><text class="name" data-n="${i}" text-anchor="middle" transform="translate(${f1(f.x+5)} ${f.plate+plateH/2}) rotate(-90)"></text>
+    <path class="slot" d="M${f1(f.x)} ${f.a}V${f.b}"/><rect class="kept" data-k="${i}" x="${f1(f.x-capW/2+.75)}" y="${-capH/2+.75}" width="${f1(capW-1.5)}" height="${capH-1.5}" rx="3"/>
+    <g data-f="${i}"><rect x="${f1(f.x-capW/2)}" y="${-capH/2}" width="${f1(capW)}" height="${capH}" rx="3.5"/><path class="grip" d="M${f1(f.x-capW/2+4)} 0h${f1(capW-8)}"/></g>`; });
+  for(let r=0;r<24/per;r++) s+=`<rect class="hit" data-half="${r}" x="${x0-3}" y="${F[r*per].plate}" width="${xr-x0+6}" height="${plateH+run+4}"/>`;
+  s+=`<rect id="ring" width="${f1(fp+2)}" height="${plateH+run+8}" rx="5"/></g><g id="line"></g>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  const all=(q,a)=>{ const o=[]; stage.querySelectorAll(q).forEach(e=>o[+e.dataset[a]]=e); return o; };
+  el.plate=all("[data-p]","p"); el.name=all("[data-n]","n"); el.cap=all("[data-f]","f"); el.kept=all("[data-k]","k"); el.cells=[...stage.querySelectorAll("[data-c]")]; el.letters=[...stage.querySelectorAll("[data-row]")];
+  D=null; wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+const kind=k=>!k?"none":S.mix==="ears"&&isChannel(k)?"ears":SEVEN.includes(k)?"stay":"room";
+const target=()=>GRID[S.layer].map(k=>k?travel(level(k)):1);
+function place(){ G.F.forEach((f,i)=>el.cap[i].setAttribute("transform",`translate(0 ${f1(f.a+D[i]*(f.b-f.a))})`)); }
+function update(glide){
+  const {F,fp,cp,cw,rows,rowH,cellH,x0,xr,plateH,per,wide,m,lineY}=G, g=GRID[S.layer], c=cur(), key=g[c], r=LAYERS.indexOf(S.layer);
+  // the six rows
+  el.cells.forEach(e=>{ const k=e.dataset.c, h=Math.max(0,(1-travel(level(k)))*cellH), y=rows[LAYERS.indexOf(e.dataset.l)]; e.setAttribute("y",f1(y+cellH-h)); e.setAttribute("height",f1(h)); e.setAttribute("class",kind(k)+(inert(k)?" off":"")); });
+  el.letters.forEach(e=>e.setAttribute("class",e.dataset.row===S.layer?"on":""));
+  el.same.setAttribute("d",[...LAYERS].map((l,q)=>GRID[l].map((k,i)=>k!==key?"":`M${f1(x0+cp*i+(cp-cw)/2-.5)} ${rows[q]-.5}h${f1(cw+1)}v${cellH+1}h${f1(-cw-1)}z`).join("")).join(""));
+  // the gold window, and the line that carries the chosen row down to the name displays
+  const y=rows[r], edge=xr+3, rail=W-m+(wide?3:5), t=(rowH-cellH)/2+1, frame=(a,h)=>`M${x0-3} ${f1(a)}H${edge}V${f1(a+h)}H${x0-3}Z`;
+  let d=frame(y-t,cellH+2*t); for(let q=0;q<24/per;q++) d+=frame(F[q*per].plate-3,plateH+6);
+  d+=`M${edge} ${y+cellH/2}H${rail}V${F[23].plate+plateH/2}H${edge}`; if(per<24) d+=`M${rail} ${F[0].plate+plateH/2}H${edge}`;
+  el.win.setAttribute("d",d);
+  // brackets with the name of each group of strips
+  const from=S.layer==="C"?17:18; let b="";
+  for(const [p,q,words] of [...BRACES[S.layer],[from,from+6,"On Every Layer"]]){ let best=null; const parts=[];
+    for(let h=0;h<24/per;h++){ const u=Math.max(p,h*per+1), v=Math.min(q,(h+1)*per); if(u<=v){ const z={l:F[u-1].l+2,r:F[v-1].l+fp-2,y:F[u-1].cap}; parts.push(z); if(!best||z.r-z.l>best.r-best.l) best=z; } }
+    for(const z of parts) b+=`<path class="brace" d="M${f1(z.l)} ${z.y+8}v-4H${f1(z.r)}v4"/>`;
+    b+=`<text x="${f1((best.l+best.r)/2)}" y="${best.y-2}" text-anchor="middle">${words.replace("&","&amp;")}</text>`; }
+  el.braces.innerHTML=b;
+  // the strips
+  g.forEach((k,i)=>{ const f=F[i], dim=k&&inert(k); el.plate[i].setAttribute("class","plate"+(k?" full":"")); el.name[i].textContent=k?STRIP[k][0]:""; el.name[i].setAttribute("opacity",dim?.4:1);
+    el.cap[i].firstChild.setAttribute("class",kind(k)); el.cap[i].setAttribute("opacity",dim?.3:1); el.cap[i].lastChild.setAttribute("visibility",k?"visible":"hidden");
+    const keep=S.mix==="ears"&&isChannel(k)&&!NEVER.includes(k); el.kept[i].setAttribute("visibility",keep?"visible":"hidden"); el.kept[i].setAttribute("class","kept"+(SEVEN.includes(k)?" stay":""));
+    if(keep) el.kept[i].setAttribute("transform",`translate(0 ${f1(f.a+travel(S.lv[k].room)*(f.b-f.a))})`); });
+  const f=F[c]; el.lane.setAttribute("x",f1(f.l)); el.lane.setAttribute("y",f.plate+plateH+4); el.ring.setAttribute("x",f1(f.l-1)); el.ring.setAttribute("y",f.plate-2);
+  // the chosen strip in figures
+  const ch=isChannel(key), room=NEVER.includes(key)?(wide?"Not Sent":"None"):dB(S.lv[key].room), dot=(x,y,cl)=>`<circle class="${cl}" cx="${x+6}" cy="${y-5}" r="6"/>`, rc=SEVEN.includes(key)?"stay":"room";
+  let l=`<text class="head" x="${x0}" y="${lineY}">${STRIP[key][1]}</text>`;
+  if(ch){ const y2=wide?lineY:lineY+26, xa=wide?W-m-8-354:x0, xb=wide?W-m-8-166:x0+118;
+    l+=dot(xa,y2,rc)+`<text x="${xa+19}" y="${y2}">${wide?"In the Room":"Room"} <tspan class="head">${room}</tspan></text>`+dot(xb,y2,"ears")+`<text x="${xb+19}" y="${y2}">${wide?"In Red's Ears":"Ears"} <tspan class="head">${dB(S.lv[key].ears)}</tspan></text>`;
+  } else { const y2=wide?lineY:lineY+26, xa=wide?W-m-8-166:x0; l+=dot(xa,y2,rc)+`<text x="${xa+19}" y="${y2}">Fader <tspan class="head">${room}</tspan></text>`; }
+  el.line.innerHTML=l;
+  const a=el.desk; a.setAttribute("aria-label",`${STRIP[key][1]}, ${S.mix==="ears"?"in Red's ears":ch?"in the room":"fader"}. Left and right choose a strip, up and down move it`); a.setAttribute("aria-valuenow",level(key)); a.setAttribute("aria-valuetext",dB(level(key)));
+  for(const n of ["layer","mix"]) document.querySelectorAll(`[data-${n}]`).forEach(e=>{ const on=e.dataset[n]===S[n]; e.classList.toggle("is-on",on); e.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+  // the faders run to their new places
+  cancelAnimationFrame(raf); const to=target();
+  if(!glide||!D||still.matches){ D=to; place(); return; }
+  const a0=[...D], t0=performance.now();
+  const go=n=>{ const u=clamp((n-t0)/300,0,1), k=1-(1-u)**3; D=a0.map((v,i)=>v+(to[i]-v)*k); place(); if(u<1) raf=requestAnimationFrame(go); };
+  raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const ABOUT={
+  A:["Layer A Runs the Service","The band, the singers and their DCAs are under your hands. A DCA is a fader that moves a set of other faders."],
+  B:["Layer B Holds the Effects","A send is how much goes into each effect, and a return is how much of it comes back into the mix."],
+  C:["Layer C Holds the Ways Out","In the desk's app, the seven strips on the right sit one place to the left here. Read the name before you move one."],
+  D:["Layer D Holds the In-Ear Mixes & the Media","Each of the eight positions in the band has a mix of its own. Phone, laptop and USB playback sit beside them."],
+  E:["Layer E Holds All Eight DCAs","A DCA turns a set of channels up or down together. No sound passes through it."],
+  F:["Layer F Holds Ears-Only Sources & Extras","The click, the congregation microphone and the MD microphones go to the band's ears and never to the room."]
+};
+const TEXT={mixing:"Read about Live Sound Mixing",effects:"Read about Reverb, Delay & Dynamics",drumMics:"Read about Cajon & Drum Mics",presenter:"Read about Worship Tools Presenter",liveSound:"Read about Live Sound"};
+const LEAD={A:["mixing","drumMics"],B:["effects"],C:["liveSound"],D:["presenter","liveSound"],E:["effects","mixing"],F:["liveSound","presenter"]};
+const link=k=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${TEXT[k].replace("&","&amp;")}</a>`:"";
+const COUNT=["no","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen"];
+function words(){
+  const key=GRID[S.layer][cur()], [,,name]=STRIP[key], v=S.lv[key], on=layersOf(key), is=v=>v<=OFF?"off":"at "+dB(v); let h,p,q,l;
+  if(S.mix==="ears"){ const n=usable().length; h="The Same Faders Now Mix Red's Ears"; l=["mixing","liveSound"];
+    p=`MIX 6 is Red's in-ear mix. Here it turns ${COUNT[n]} channel faders into sends.`;
+    q=S.moved?`In Red's ears ${name} is now ${is(v.ears)}. ${NEVER.includes(key)?"It never goes to the room.":`In the room it is still ${is(v.room)}.`}`
+      :"The outlines are the room levels, which have not moved. Press LR to go back.";
+  } else { [h,p]=ABOUT[S.layer]; l=LEAD[S.layer]; const too=FOLLOWS.includes(key)?", and the band hears the change too":"";
+    q=!S.moved?"Changing layer does not change the sound, only which channels you can reach."
+      :on.length===6?`You moved ${name} on all six layers at once${too}.`
+      :on.length>1?`You moved ${name} on Layers ${on.join(" & ")}${too||" at once, because they share one level"}.`
+      :`You moved ${name}. Change layer, come back, and it is still there.`; }
+  const k=l.map(link).join("");
+  return `<h3>${h.replace("&","&amp;")}</h3><p>${p}</p><p>${q}</p>${k?`<div class="links">${k}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep=S; let m=0; ghost.style.width=readout.offsetWidth+"px"; S=FIRST(); for(const k in S.lv) S.lv[k]={room:-39,ears:-39}; const seen=new Set();
+  for(S.mix of ["room","ears"]) for(S.layer of LAYERS) for(S.moved of [false,true]) for(const i of usable()){ S.at=i; S.sel=GRID[S.layer][i]; const w=words(); if(seen.has(w)) continue; seen.add(w); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); }
+  S=keep; ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const setLayer=l=>{ if(l&&l!==S.layer){ S.layer=l; S.moved=false; update(true); } };
+function setLevel(v){ const k=GRID[S.layer][cur()]; v=clamp(Math.round(v),OFF,TOP); if(v===level(k)) return; choose(cur()); S.lv[k][isChannel(k)?S.mix:"room"]=v; S.moved=true; update(); }
+function wire(){
+  const at=e=>{ const b=stage.getBoundingClientRect(); return [e.clientX-b.left,e.clientY-b.top]; };
+  const rows=el.rows, desk=el.desk, pick=e=>setLayer(LAYERS[clamp(Math.floor((at(e)[1]-G.top+2)/G.rowH),0,5)]);
+  rows.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); rows.setPointerCapture(e.pointerId); pick(e); });
+  rows.addEventListener("pointermove",e=>{ if(rows.hasPointerCapture(e.pointerId)) pick(e); });
+  let off=0, f=null;
+  desk.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); const [x,y]=at(e), h=+(e.target.dataset.half||0), i=h*G.per+clamp(Math.floor((x-G.x0)/G.fp),0,G.per-1), k=GRID[S.layer][i];
+    f=null; if(!k||inert(k)) return; desk.setPointerCapture(e.pointerId); choose(i); f=G.F[i]; const now=f.a+travel(level(k))*(f.b-f.a);
+    off=Math.abs(y-now)<16||y<f.a-12?y-now:0; update(); if(!off&&y!==now) setLevel(back(clamp((y-f.a)/(f.b-f.a),0,1))); });   // take hold of the cap, or bring it to the hand
+  desk.addEventListener("pointermove",e=>{ if(f&&desk.hasPointerCapture(e.pointerId)) setLevel(back(clamp((at(e)[1]-off-f.a)/(f.b-f.a),0,1))); });
+  desk.addEventListener("keydown",e=>{ const u=usable(), i=u.indexOf(cur()), v=level(GRID[S.layer][cur()]), step={ArrowUp:1,ArrowDown:-1,PageUp:5,PageDown:-5}[e.key];
+    if(step) setLevel(v+step); else if(e.key==="Home") setLevel(OFF); else if(e.key==="End") setLevel(TOP);
+    else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ choose(u[clamp(i+(e.key==="ArrowLeft"?-1:1),0,u.length-1)]); update(); } else return; e.preventDefault(); });
+  stage.querySelectorAll(".hit").forEach(n=>n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false}));
+}
+document.querySelectorAll("[data-layer]").forEach(b=>b.addEventListener("click",()=>setLayer(b.dataset.layer)));
+document.querySelectorAll("[data-mix]").forEach(b=>b.addEventListener("click",()=>{ if(S.mix!==b.dataset.mix){ S.mix=b.dataset.mix; S.moved=false; update(true); } }));
+$("reset").addEventListener("click",()=>{ S=FIRST(); update(true); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(()=>{ if(W) hold(); });
+</script>
+</body>
+</html>

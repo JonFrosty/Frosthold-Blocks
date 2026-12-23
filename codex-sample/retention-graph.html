@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading a Retention Graph</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --on-purple:var(--purple-lightest); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); } .btn.is-on{color:var(--surface);} .control .value{color:var(--text);} }
+  /* A finger may scroll the page up and down from the drawing, except on the video strip. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  svg .big{font-family:var(--display);font-weight:500;font-size:22px;fill:var(--text);font-variant-numeric:lining-nums;}
+  .plot{fill:var(--surface);}
+  .grid{stroke:var(--text-muted);stroke-opacity:.2;stroke-width:1;fill:none;}
+  .body{fill:var(--accent);fill-opacity:.2;}
+  .lost{fill:var(--text-muted);fill-opacity:.12;}
+  .line{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;}
+  .best{fill:none;stroke:var(--text-muted);stroke-width:2;stroke-dasharray:1 6;stroke-linecap:round;}
+  .mark{stroke:var(--text-muted);stroke-width:1;stroke-opacity:.7;}
+  .dot{fill:var(--text);stroke:var(--surface);stroke-width:2;}
+  .band{fill:var(--hi);fill-opacity:.16;} .band-edge{fill:none;stroke:var(--hi);stroke-width:1.5;}
+  .hot{fill:none;stroke:var(--hi);stroke-width:4;stroke-linejoin:round;stroke-linecap:round;}
+  .clip{fill:var(--surface-raised);} .clip.wait{fill:var(--purple);} .clip.fault{fill:var(--accent);}
+  .ico{fill:none;stroke:var(--text);stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;} .ico.dark{stroke:var(--page);}
+  .strip{cursor:ew-resize;touch-action:none;} .strip .area{fill:transparent;}
+  .stem{stroke:var(--hi);stroke-width:3;stroke-linecap:round;}
+  .knob{fill:var(--hi);stroke:var(--surface);stroke-width:2;transition:r var(--t-fast) var(--ease);}
+  .strip:hover .knob,.strip.is-held .knob{r:11px;}
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);} .links a.next{font-variant-numeric:lining-nums;}
+  /* controls. The opening has its own row, then the middle and the reset share one. One row of three from 1 020 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  #open{flex:1;width:0;min-width:0;height:40px;} #openv{min-width:36px;text-align:right;}
+  .control label{white-space:nowrap;}
+  #middle .btn{flex:1 1 auto;} #reset{width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto;} #g-open{grid-column:1/-1;} #middle{flex-wrap:nowrap;} #middle .btn{white-space:nowrap;padding-left:var(--s2);padding-right:var(--s2);} }
+  @media (min-width:1020px){ .controls{grid-template-columns:1fr auto auto;} #g-open{grid-column:auto;} }
+  @media (max-width:619px){
+    #middle{display:grid;grid-template-columns:1fr 1fr;} #middle .btn{padding-left:0;padding-right:0;}
+    #c-open{display:grid;grid-template-columns:1fr auto;gap:var(--s1) var(--s2);} #openv{grid-area:1/2;} #open{grid-area:2/1/3/3;width:100%;}
+  }
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;} .block-guide,.readout p,.readout h3{text-wrap:pretty;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Reading a Retention Graph</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Show the finished print sooner, change the middle, and watch where viewers leave.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group" id="g-open"><legend class="control-group-title">The Opening</legend>
+      <div class="control" id="c-open"><label for="open">Finished Print Shown At</label><input type="range" id="open" min="5" max="90" step="5"><output class="value" id="openv" for="open"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Middle</legend><div class="btn-row" id="middle">
+      <button class="btn" type="button" data-mid="tight">Cut Tight</button>
+      <button class="btn" type="button" data-mid="sand">Long Sanding</button>
+      <button class="btn" type="button" data-mid="tiny">Tiny Text</button>
+      <button class="btn" type="button" data-mid="shop">Shop Line</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the YouTube research. The video, its curve and every figure are an example.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { affinity:"#", fdmCalibration:"#", fusion:"#", crowdfunding:"#", socialMedia:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #affinity=abc123;fusion=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+/* The example video is 8 minutes long. Times are in seconds. */
+const LEN=480, PLAN=135, PAY=380, END=440, TMIN=5, TMAX=90;
+const MID={                                            // the middle clip, from and to
+  tight:{a:200,b:270,name:"Obstacle"}, sand:{a:200,b:270,name:"Sanding"},
+  tiny:{a:210,b:260,name:"Tiny Text"}, shop:{a:225,b:245,name:"Shop"} };
+const FIRST={t:40,mid:"sand"}, S={...FIRST};           // S is what was asked for
+const D={t:FIRST.t,w:{tight:0,sand:1,tiny:0,shop:0}};  // D is what is drawn while it glides there
+
+/* The model. Each second a small share of those still watching leaves. The size of each share is made up,
+   and what raises it is from the notes. The share still watching is what is left after all of them. */
+const sig=x=>1/(1+Math.exp(-x)), during=(t,a,b)=>sig((t-a)/1.5)*sig((b-t)/1.5);
+function leaving(t,T,w){
+  const taper=.055/60*(1-.85*during(t,PAY,END));       // the normal taper, and nearly flat in the payoff
+  return taper + .16/6*Math.exp(-t/6)                  // some leave at once, whatever is shown
+    + .6/60*sig((T-t)/1.5)                             // waiting for what the title promised
+    + w.sand*.42/60*during(t,MID.sand.a,MID.sand.b)
+    + w.shop*.24/20*during(t,MID.shop.a,MID.shop.b)
+    + .06/60*sig((t-END)/1.5);                         // the ending
+}
+function curve(T,w){                                   // stay is who is left, seen adds the parts people went back to
+  const stay=[1]; for(let t=0;t<LEN;t++) stay.push(stay[t]*Math.exp(-leaving(t+.5,T,w)));
+  const c=(MID.tiny.a+MID.tiny.b)/2;
+  return {stay, seen:stay.map((v,t)=>v*(1+.3*w.tiny*Math.exp(-(((t-c)/11)**2)/1.4)))};
+}
+const only=m=>({tight:0,sand:0,tiny:0,shop:0,[m]:1});
+const BEST=curve(TMIN,only("tight")).seen;             // the same video with both faults put right
+// The article's method. Find the largest drop after the first 30 seconds, 20 seconds on either side.
+function largest(stay){ let c=50,m=0; for(let t=50;t<=LEN-20;t++){ const d=stay[t-20]-stay[t+20]; if(d>m+1e-9){ m=d; c=t; } } return {c,d:m}; }
+function finding(s=S){
+  const k=curve(s.t,only(s.mid)), top=largest(k.stay); let what="none";
+  if(s.t>30&&top.c<=s.t+20) what="open"; else if(s.mid==="tiny") what="tiny"; else if(s.mid!=="tight") what=s.mid;
+  const c=what==="tiny"?(MID.tiny.a+MID.tiny.b)/2:top.c;
+  return {what,c,d:top.d,intro:k.stay[30],end:k.stay[LEN]};
+}
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+let W=0, G, el={}, raf=0, F=finding();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f1=v=>(+v).toFixed(1), pc=v=>Math.round(v*100)+"%";
+const clock=t=>Math.floor(t/60)+":"+String(Math.round(t%60)).padStart(2,"0");
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=520, big=W>=900, m=wide?16:12;
+  const P={x:m+46,y:wide?68:122,h:big?230:wide?162:170}; P.w=W-m-P.x;
+  const V={y:P.y+P.h+62,h:40}, H=V.y+V.h+32;
+  const X=t=>P.x+t/LEN*P.w, Y=v=>P.y+8+(1-v)*(P.h-8);
+  G={P,V,X,Y,wide,m};
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A graph of how many viewers are still watching an example video, from its start to its end at 8 minutes. The clips of the video lie under it.">
+  <clipPath id="cp"><rect x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8"/></clipPath><clipPath id="cv"><rect x="${P.x}" y="${V.y}" width="${P.w}" height="${V.h}" rx="8"/></clipPath><clipPath id="cb"><rect id="bc" y="0" height="${H}"/></clipPath>`;
+  const key=(x,y,c,t)=>`<path class="${c}" d="M${x} ${y-5}h20"/><text x="${x+28}" y="${y}">${t}</text>`;
+  if(wide) s+=`<text class="head" x="${m}" y="28">After 30 Seconds</text><text class="big" id="iv" x="${m+124}" y="29"></text><text class="head" x="${m+186}" y="28">At the End</text><text class="big" id="ev" x="${m+266}" y="29"></text>`
+    +key(W-m-216,28,"line","This Video")+key(W-m-100,28,"best","At its Best");
+  else s+=`<text class="head" x="${m}" y="26">After 30 Seconds</text><text class="big" id="iv" x="${m}" y="50"></text><text class="head" x="${W-m}" y="26" text-anchor="end">At the End</text><text class="big" id="ev" x="${W-m}" y="50" text-anchor="end"></text>`
+    +key(m,80,"line","This Video")+key(W-m-104,80,"best","At its Best");
+  s+=`<rect class="plot" x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8"/>`;
+  for(const v of [1,.5,0]) s+=(v?`<path class="grid" d="M${P.x} ${f1(Y(v))}h${P.w}"/>`:"")+`<text x="${P.x-8}" y="${f1(Y(v)+(v===0?0:5))}" text-anchor="end">${v*100}%</text>`;
+  for(const t of wide?[30,120,240,360,480]:[30,240,480]) s+=`<text x="${f1(X(t))}" y="${P.y+P.h+20}" text-anchor="${t===LEN?"end":"middle"}">${clock(t)}</text>`;
+  s+=`<g clip-path="url(#cp)"><path class="lost" id="lost"/><path class="body" id="body"/><rect class="band" id="band" y="${P.y}" height="${P.h}"/></g>
+  <path class="band-edge" id="edge"/><path class="mark" d="M${f1(X(30))} ${P.y}V${P.y+P.h}"/>
+  <path class="best" id="best"/><path class="line" id="line"/><g clip-path="url(#cb)"><path class="hot" id="hot"/></g>
+  <circle class="dot" id="dot" cx="${f1(X(30))}" r="5.5"/><text class="hi" id="bt" y="${P.y-9}" text-anchor="middle"></text>
+  <text class="head" id="ht" x="${P.x}" y="${V.y-12}"></text>
+  <g clip-path="url(#cv)" id="clips"></g><g id="names"></g>
+  <g class="strip" id="strip"><rect class="area" x="${P.x-20}" y="${V.y-4}" width="${f1(X(PLAN)-P.x+20)}" height="${V.h+8}"/><g id="grip"><path class="stem" d="M0 ${V.y-2}v${V.h+4}"/><circle class="knob" cx="0" cy="${V.y+V.h/2}" r="9"/></g></g>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  el.best.setAttribute("d",path(BEST)); wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+const path=a=>{ let d=""; for(let t=0;t<=LEN;t+=2) d+=(t?"L":"M")+f1(G.X(t))+" "+G.Y(a[t]).toFixed(2); return d; };
+const back=a=>{ let d=""; for(let t=LEN;t>=0;t-=2) d+="L"+f1(G.X(t))+" "+G.Y(a[t]).toFixed(2); return d+"Z"; };
+// Small pictures on the clips, drawn about their own centre
+const ICON={
+  print:"M-7 10V-4h-2v-6h4v3h3v-3h4v3h3v-3h4v6h-2v14zM-3 10V5a3 3 0 0 1 6 0v5",
+  sand:"M-9 -5h18v7h-18zM-6 -5v-3h12v3M-9 7h3M-3 7h3M3 7h3M8 7h1",
+  tiny:"M-10 -8h20v13h-20zM-4 9h8M0 5v4M-6 -4h3M-6 -1h4",
+  shop:"M-7 -3h14l1 12h-16zM-3.500 -3v-2a3.500 3.500 0 0 1 7 0v2",
+  tight:"M-6 -7l12 14M6 -7l-12 14" };
+const icon=(k,x,dark)=>`<path class="ico${dark?" dark":""}" transform="translate(${f1(x)} ${G.V.y+G.V.h/2})" d="${ICON[k]}"/>`;
+function draw(){
+  const {X,Y,P,V,wide}=G, k=curve(D.t,D.w), floor=`L${f1(X(LEN))} ${P.y+P.h}L${P.x} ${P.y+P.h}Z`, line=path(k.seen);
+  el.line.setAttribute("d",line); el.hot.setAttribute("d",line); el.body.setAttribute("d",line+floor);
+  el.lost.setAttribute("d",path(BEST)+back(k.seen.map((v,t)=>Math.min(v,BEST[t]))));
+  el.dot.setAttribute("cy",f1(Y(k.seen[30])));
+  // the clips. The strip follows the opening as it is dragged, and the chosen middle has its own length
+  const M=MID[S.mid], bad=S.mid!=="tight", cuts=[[0,D.t,"wait"],[D.t,PLAN,""],[PLAN,M.a,""],[M.a,M.b,bad?"fault":""],[M.b,PAY,""],[PAY,END,""],[END,LEN,""]];
+  let s=""; for(const [a,b,c] of cuts) s+=`<rect class="clip ${c}" x="${f1(X(a)+(a?1:0))}" y="${V.y}" width="${f1(Math.max(0,X(b)-X(a)-(a?1:0)-(b<LEN?1:0)))}" height="${V.h}"/>`;
+  if(bad&&X(M.b)-X(M.a)>=22) s+=icon(S.mid,(X(M.a)+X(M.b))/2,true);
+  if(X(PLAN)-X(D.t)>=36) s+=icon("print",X(D.t)+24);
+  s+=icon("print",(X(PAY)+X(END))/2); el.clips.innerHTML=s;
+  const at=(a,b,t,c="")=>`<text class="${c}" x="${f1((X(a)+X(b))/2)}" y="${V.y+V.h+20}" text-anchor="middle">${t}</text>`;
+  el.names.innerHTML=(wide?at(0,PLAN,"Opening")+at(PLAN,M.a,"First Try")+at(M.b,PAY,"Fix")+at(END,LEN,"End"):"")+at(M.a,M.b,M.name,"head")+at(PAY,END,"Payoff");
+  el.grip.setAttribute("transform",`translate(${f1(X(D.t))} 0)`);
+}
+function marks(){                                      // the gold part, 20 seconds on either side
+  const {X,P}=G, on=F.what!=="none", a=X(F.c-20), w=X(F.c+20)-a;
+  for(const k of ["band","edge","hot","bt"]) el[k].style.display=on?"":"none";
+  for(const n of [el.band,el.bc]){ n.setAttribute("x",f1(a)); n.setAttribute("width",f1(w)); }
+  el.edge.setAttribute("d",`M${f1(a)} ${P.y}v${P.h}M${f1(a+w)} ${P.y}v${P.h}`);
+  el.bt.textContent=F.what==="tiny"?"Peak":"Largest Drop"; el.bt.setAttribute("x",f1(Math.max(a+w/2,P.x+46)));
+  el.iv.textContent=pc(F.intro); el.ev.textContent=pc(F.end); el.ht.textContent="Finished Print at "+clock(S.t);
+}
+function update(glide){
+  F=finding(); marks();
+  $("open").value=S.t; $("openv").textContent=clock(S.t); $("open").setAttribute("aria-valuetext",S.t<60?S.t+" seconds":"1 minute"+(S.t>60?" "+(S.t-60)+" seconds":""));
+  document.querySelectorAll("[data-mid]").forEach(n=>{ const on=n.dataset.mid===S.mid; n.classList.toggle("is-on",on); n.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+  cancelAnimationFrame(raf);
+  const goal=only(S.mid);
+  if(!glide||still.matches){ D.t=S.t; D.w=goal; draw(); return; }
+  const t0=performance.now(), from=D.t, fw={...D.w};
+  const go=t=>{ const u=clamp((t-t0)/300,0,1), k=1-(1-u)**3; D.t=from+(S.t-from)*k; D.w={}; for(const n in goal) D.w[n]=fw[n]+(goal[n]-fw[n])*k; draw(); if(u<1) raf=requestAnimationFrame(go); };
+  raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const f=finding(), n=Math.round(f.d*100); let h,p,q,l;
+  if(f.what==="open"){ h="Fix the Opening First";
+    p=`Viewers wait until ${clock(S.t)} for the finished print, and ${n} in every 100 leave in the gold part.`;
+    q="The cause is \u201Csetup\u201D. Show it in the first 15 seconds, and change only that."; l=link("affinity","Read about Affinity"); }
+  else if(f.what==="sand"){ h="A Slow Middle Loses People";
+    p=`The sanding runs for 70 seconds, and ${n} in every 100 viewers leave in the gold part.`;
+    q="The cause is \u201Cslow\u201D. Show no more than 15 seconds of it, and change only that."; l=link("fdmCalibration","Read about FDM Calibration"); }
+  else if(f.what==="shop"){ h="The Shop Line Came Too Early";
+    p=`The story stops for the shop, and ${n} in every 100 viewers leave in the gold part.`;
+    q="Say the line once, after the payoff, when the story is complete."; l=link("crowdfunding","Read about Crowdfunding & Publishers"); }
+  else if(f.what==="tiny"){ h="A Peak is Not Always Good News";
+    p="People went back to watch this part again, because the text was too small to read.";
+    q="The cause is \u201Cunclear\u201D. Make the program\u2019s text larger before you record."; l=link("fusion","Read about Fusion 360 & Print Design"); }
+  else { h=S.t<=15?"A Gentle Fall is Normal":"No Large Drop, but a Slower Start";
+    p=S.t<=15?"Some viewers always leave, so the line slopes down. No drop here stands out."
+      :`${pc(f.intro)} are still watching after 30 seconds. Showing the print at 0:05 would keep ${pc(BEST[30])}.`;
+    q="The line is almost flat in the payoff, because people watch that part right through."; l=link("affinity","Read about Affinity"); }
+  l+=link("socialMedia","Read about Social Media & Content");
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const k in MID) for(let t=TMIN;t<=TMAX;t+=5){ S.mid=k; S.t=t; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const n=el.strip, at=e=>(e.clientX-stage.getBoundingClientRect().left-G.P.x)/G.P.w*LEN; let off=0;
+  const set=v=>{ const t=clamp(Math.round(v/5)*5,TMIN,TMAX); if(t!==S.t){ S.t=t; update(); } };
+  n.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add("is-held");
+    const v=at(e); off=Math.abs(v-S.t)/LEN*G.P.w<22?v-S.t:0; set(v-off); });   // take hold of the handle, or bring it to the hand
+  n.addEventListener("pointermove",e=>{ if(n.hasPointerCapture(e.pointerId)) set(at(e)-off); });
+  ["pointerup","pointercancel"].forEach(k=>n.addEventListener(k,()=>n.classList.remove("is-held")));
+  n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+$("open").addEventListener("input",e=>{ S.t=+e.target.value; update(); });
+document.querySelectorAll("[data-mid]").forEach(b=>b.addEventListener("click",()=>{ S.mid=b.dataset.mid; update(true); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,FIRST); update(true); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

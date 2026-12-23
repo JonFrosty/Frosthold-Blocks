@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keeping the Next Line Clear</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --wash:var(--emerald-light); --echo:var(--emerald-lightest); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --wash:var(--emerald); --echo:var(--emerald-dark); } }
+  /* A finger may scroll the page from the drawing, except on the two handles. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  .plot{fill:var(--surface);}
+  .grid{stroke:var(--text-muted);stroke-opacity:.18;stroke-width:1;fill:none;}
+  .dry{fill:var(--accent);} .start{fill:var(--hi);}
+  .under{opacity:.28;}
+  .rim{fill:none;stroke:var(--hi);stroke-width:1.5;stroke-linejoin:round;}
+  .wash{fill:var(--wash);fill-opacity:.3;} .rays{fill:none;stroke:var(--wash);stroke-width:1.25;stroke-opacity:.9;}
+  .echo{fill:var(--echo);fill-opacity:.2;stroke:var(--echo);stroke-width:2;stroke-linejoin:round;}
+  .gap{fill:none;stroke:var(--text);stroke-width:1.5;stroke-linecap:round;}
+  .head-now{stroke:var(--text);stroke-width:1.5;visibility:hidden;}
+  .handle{cursor:ew-resize;touch-action:none;} .handle .grab{fill:transparent;}
+  .handle .knob{fill:var(--text);stroke:var(--emerald);stroke-width:4;transition:r var(--t-fast) var(--ease);}
+  .handle:hover .knob,.handle.is-held .knob{r:9.5px;}
+  .handle.is-off{display:none;}
+  /* controls. Three groups in one row from 620 px. Each name and value sits above its slider */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .sliders{display:grid;gap:var(--s1);}
+  .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;}
+  .control label{white-space:nowrap;}
+  .control label,.control .value{position:relative;z-index:1;pointer-events:none;} .control .value{text-align:right;min-width:0;}
+  .control input{grid-area:2/1/3/3;width:100%;min-width:0;height:40px;margin:-8px 0 -12px;}
+  .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px;border-radius:5px;}
+  .btns{display:flex;gap:var(--s2);} .btns .btn{flex:1;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr 1fr auto;} .btns{flex-direction:column;height:100%;justify-content:center;} .btns .btn{flex:none;min-width:90px;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Keeping the Next Line Clear</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the tail or the echo, and watch the gold start of the next line get covered.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Reverb</legend><div class="sliders">
+      <div class="control"><label for="rs">Send</label><output class="value" id="rsv" for="rs"></output><input type="range" id="rs" min="-31" max="0" step="1"></div>
+      <div class="control"><label for="pre">Pre-Delay</label><output class="value" id="prev" for="pre"></output><input type="range" id="pre" min="0" max="150" step="5"></div>
+      <div class="control"><label for="dec">Decay Time</label><output class="value" id="decv" for="dec"></output><input type="range" id="dec" min="0.5" max="3" step="0.05"></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Delay</legend><div class="sliders">
+      <div class="control"><label for="ds">Send</label><output class="value" id="dsv" for="ds"></output><input type="range" id="ds" min="-31" max="0" step="1"></div>
+      <div class="control"><label for="time">Delay Time</label><output class="value" id="timev" for="time"></output><input type="range" id="time" min="50" max="1000" step="10"></div>
+      <div class="control"><label for="fb">Feedback</label><output class="value" id="fbv" for="fb"></output><input type="range" id="fb" min="0" max="90" step="5"></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend><div class="btns">
+      <button class="btn" id="play" type="button">Play</button>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </div></fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Live Sound Mixing skill. The song is an example, and a real hall adds its own tail.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { desk:"#", liveMixing:"#", decibel:"#", feedback:"#", microphone:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #desk=abc123;decibel=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+/* The example. A line ends on a beat at 90 beats a minute, and the next line starts two beats later.
+   Levels are in dB below the loudest part of the voice. Below FLOOR a sound is lost in the noise of the room. */
+const FLOOR=-45, NEXT=120/90, END=2.6, OFF=-31, DT=.005, N=Math.round(END/DT), QUIET=-20, SAFE=10;
+const PAD=8;                                                        // clear space before the first word
+const FIRST={ dec:1.25, pre:40, rs:-12, time:670, fb:20, ds:-18 };
+const S={...FIRST};
+// Each word is a quiet consonant and then a loud vowel, as [seconds, dB].
+const START=[[0,-60],[.012,-23],[.05,QUIET],[.095,-21]];
+const LAST=[...START,[.14,-2],[.19,0],[.30,-1.5],[.37,-4],[.44,-60]];
+const LINE=[...START,[.14,-2],[.20,0],[.32,-2],[.40,-9],[.48,-1.5],[.60,-3],[.70,-6],[.79,-60]];
+const level=(w,t)=>{ if(t<=0||t>=w[w.length-1][0]) return -99; let i=1; while(w[i][0]<t) i++;
+  const [a,x]=w[i-1],[b,y]=w[i],u=(t-a)/(b-a); return x+(y-x)*(1-Math.cos(Math.PI*u))/2; };
+const pw=d=>Math.pow(10,d/10), db=p=>10*Math.log10(Math.max(p,1e-10)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ms=()=>S.time===670?667:S.time;                                // one beat at 90 is 667 ms, so that stop on the slider is exact
+
+/* The reverb. Every moment of the word starts a tail, and a tail falls 60 dB over the decay time. The gap moves it all later.
+   The loudest point of the reverb sits at the send level. */
+let peak=1;                                                          // how much sound the reverb holds at its loudest, for Play
+function reverb(){
+  if(S.rs<=OFF) return new Float64Array(N+1).fill(-99);
+  const k=Math.pow(10,-6*DT/S.dec), e=[]; let s=0,m=0; for(let i=0;i<=N;i++){ s=s*k+pw(level(LAST,i*DT)); e.push(s); m=Math.max(m,s); }
+  peak=m; const out=new Float64Array(N+1), g=S.pre/1000/DT;
+  for(let i=0;i<=N;i++){ const j=i-g; out[i]=j<0?-99:db(e[Math.round(j)]/m)+S.rs; } return out;
+}
+/* The delay. Each repeat is a copy of the word, and feedback sets how much of each one goes round again. */
+function repeats(){ const o=[]; if(S.ds<=OFF) return o; const drop=S.fb?20*Math.log10(S.fb/100):-99;
+  for(let n=1;n<60;n++){ const l=S.ds+(n-1)*drop, t=n*ms()/1000; if(l<=FLOOR+1) break; o.push({t,l}); } return o; }
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+let W=0, G, el={}, M;
+const nb="\u00A0", dB=v=>(v<0?"\u2212":"")+Math.abs(v)+nb+"dB", f1=v=>v.toFixed(1);
+let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647; const ROUGH=Array.from({length:600},rnd);
+
+/* The sums that the drawing and the words share */
+function model(){
+  const rev=reverb(), reps=repeats(), ech=new Float64Array(N+1), wet=new Float64Array(N+1);
+  for(let i=0;i<=N;i++){ let p=0; for(const r of reps){ const l=level(LAST,i*DT-r.t); if(l>-60) p+=pw(l+r.l); } ech[i]=db(p); wet[i]=db(p+pw(rev[i])); }
+  const at=a=>{ let p=0,n=0; for(let i=Math.ceil((NEXT+.015)/DT);i<=(NEXT+.09)/DT;i++){ p+=pw(a[i]); n++; } return db(p/n); };
+  return { rev, reps, ech, wet, wetAt:at(wet), revAt:at(rev), echAt:at(ech) };
+}
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=560, big=W>=900, m=wide?16:10, left=m+42;
+  const P={x:left,y:38,w:W-m-left,h:big?280:wide?234:220}, top=P.y+28, foot=P.y+P.h, H=foot+(wide?68:92);
+  const X=t=>P.x+PAD+t/END*(P.w-PAD), Y=d=>top+clamp(d,FLOOR,3)/FLOOR*(foot-top);
+  G={P,X,Y,foot,top,wide};
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Loudness over time. The last word of a line is followed by its reverb tail and its echoes, which may cover the quiet start of the next line.">
+  <clipPath id="cp"><rect x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8"/></clipPath><clipPath id="cw"><path id="clear"/></clipPath>
+  <rect class="plot" x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8"/>`;
+  for(const d of [0,-15,-30,-45]){ const y=Y(d); if(d>FLOOR) s+=`<path class="grid" d="M${P.x} ${f1(y)}h${P.w}"/>`; s+=`<text x="${P.x-8}" y="${f1(y+(d===FLOOR?0:5))}" text-anchor="end">${d?"\u2212"+-d:"0"+nb+"dB"}</text>`; }
+  for(let t=0;t<=2.5;t+=wide?.5:1) s+=`<text x="${f1(X(t))}" y="${foot+22}" text-anchor="middle">${t}${t===(wide?2.5:2)?nb+"s":""}</text>`+(t?`<path class="grid" d="M${f1(X(t))} ${P.y}V${foot}"/>`:"");
+  s+=`<text class="head" x="${f1(X(0))}" y="${P.y-12}">Last Word</text><text class="head" x="${f1(X(NEXT))}" y="${P.y-12}">Next Line</text>`;
+  const area=(w,t0,a,b)=>{ let d=""; const n=Math.round((b-a)/.004); for(let i=0;i<=n;i++){ const t=a+(b-a)*i/n; d+=(i?"L":"M")+f1(X(t0+t))+" "+f1(Y(level(w,t))); } return d+`L${f1(X(t0+b))} ${foot}L${f1(X(t0+a))} ${foot}Z`; };
+  const cut=.1, dry=area(LAST,0,0,.44)+area(LINE,NEXT,cut,.79), go=area(LINE,NEXT,0,cut);
+  s+=`<g clip-path="url(#cp)"><path class="dry under" d="${dry}"/><path class="start under" d="${go}"/>
+  <path class="wash" id="wash"/><path class="rays" id="rays"/><g id="echoes"></g>
+  <g clip-path="url(#cw)"><path class="dry" d="${dry}"/><path class="start" d="${go}"/></g><path class="rim" d="${go}"/>
+  <path class="gap" id="gap"/><path class="head-now" id="now" d="M0 ${P.y}V${foot}"/></g>
+  <text class="head" id="gapt" y="${P.y+17}"></text>
+  <g class="handle" id="hd"><circle class="grab" r="22"/><circle class="knob" r="7.5"/></g><g class="handle" id="ht"><circle class="grab" r="22"/><circle class="knob" r="7.5"/></g>`;
+  // the key, spaced evenly
+  const items=[["dry","Dry Voice",67],["start","Quiet Start of the Next Line",192],["wash","Reverb",49],["echo","Delay",38]], rows=wide?[items]:[[items[0],items[2],items[3]],[items[1]]];
+  rows.forEach((r,j)=>{ const gap=wide?24:13, sw=wide?22:20, full=r.reduce((a,i)=>a+i[2]+sw,0)+gap*(r.length-1); let x=wide?P.x+(P.w-full)/2:m; const y=foot+52+j*25;
+    for(const [c,t,w] of r){ s+=`<rect class="${c}" x="${f1(x+(c==="echo"?1:0))}" y="${y-(c==="echo"?11:12)}" width="${c==="echo"?12:14}" height="${c==="echo"?12:14}" rx="3"${c==="wash"?' style="fill-opacity:.75"':""}/><text x="${f1(x+sw)}" y="${y}">${t}</text>`; x+=w+sw+gap; } });
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function update(){
+  M=model(); const {P,X,Y,foot}=G, {rev,reps,wet}=M;
+  const line=a=>{ let d=""; for(let i=0;i<=N;i++) d+=(i?"L":"M")+f1(X(i*DT))+" "+f1(Y(a[i])); return d; };
+  el.clear.setAttribute("d",line(wet)+`L${P.x+P.w} ${P.y}L${P.x} ${P.y}Z`);
+  // the wash is many reflections, so it is drawn as many thin lines of uneven height
+  let w="", r=""; if(S.rs>OFF){ w=line(rev)+`L${P.x+P.w} ${foot}L${P.x} ${foot}Z`;
+    for(let x=X(0)+1.5,j=0;x<P.x+P.w;x+=3,j++){ const l=rev[Math.min(N,Math.max(0,Math.round((x-P.x-PAD)/(P.w-PAD)*END/DT)))]-7*ROUGH[j]*ROUGH[j]; if(l>FLOOR+.5) r+=`M${f1(x)} ${foot}V${f1(Y(l))}`; } }
+  el.wash.setAttribute("d",w); el.rays.setAttribute("d",r);
+  el.echoes.innerHTML=reps.filter(e=>e.t<END).reverse().map(e=>{ let d="",a=0; for(let i=0;i<=110;i++){ const t=i*.004, l=level(LAST,t)+e.l; if(l<=FLOOR) continue; d+=(d?"L":`M${f1(X(e.t+t))} ${foot+2}L`)+f1(X(e.t+t))+" "+f1(Y(l)); a=t; } return d?`<path class="echo" d="${d}L${f1(X(e.t+a))} ${foot+2}"/>`:""; }).join("");
+  // the gap before the reverb
+  const g=X(S.pre/1000), gy=P.y+12, on=S.rs>OFF;
+  el.gap.setAttribute("d",on&&S.pre?`M${f1(X(0)+1)} ${gy-5}v10M${f1(X(0)+1)} ${gy}H${f1(g)}M${f1(g)} ${gy-5}v10`:"");
+  el.gapt.textContent=on&&S.pre?"Pre-Delay":""; el.gapt.setAttribute("x",f1(g+8));
+  // the handles. One sits where the tail is lost in the room, the other on the first echo
+  const at=tailEnd(); el.hd.classList.toggle("is-off",!on); el.hd.setAttribute("transform",`translate(${f1(X(Math.min(at,END-.045)))} ${f1(foot-9)})`);
+  el.ht.classList.toggle("is-off",S.ds<=OFF); el.ht.setAttribute("transform",`translate(${f1(X(ms()/1000+.19))} ${f1(Y(S.ds))})`);
+  const T={ rs:S.rs<=OFF?"Off":dB(S.rs), pre:S.pre+nb+"ms", dec:S.dec.toFixed(2).replace(/0$/,"")+nb+"s", ds:S.ds<=OFF?"Off":dB(S.ds), time:(ms()===1000?"1\u2009000":ms())+nb+"ms", fb:S.fb+"%" };
+  for(const k in T){ $(k).value=S[k]; $(k+"v").textContent=T[k]; $(k).setAttribute("aria-valuetext",T[k]); }
+  const h=words(); if(readout.dataset.w!==h){ readout.dataset.w=h; readout.innerHTML=h; }
+}
+// When the tail reaches the floor. After the word it is a straight line, so one point on it is enough.
+const LOOK=.45;
+const tailEnd=()=>{ const l=M.rev[Math.round((LOOK+S.pre/1000)/DT)]; return LOOK+S.pre/1000+(l-FLOOR)*S.dec/60; };
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const r=S.rs>OFF, d=S.ds>OFF, gap=Math.round(QUIET-M.wetAt), byRev=M.revAt>=M.echAt, n=M.reps.length, who=byRev?"reverb":"delay";
+  const buried=gap<1, lead="The quiet start of the next line"; let h,p,q,k=["liveMixing","Read about Live Sound Mixing"];
+  if(!r&&!d){ h="Only the Dry Voice"; p="Nothing covers the next line. With no effect at all, a voice can sound small, dry and cut off from the band.";
+    q="Bring one send up until you can just hear it, then pull it back a little."; k=["microphone","Read about the Dynamic Microphone"]; }
+  else if(d&&S.fb>=75){ h=buried?"The Effects Bury the Next Line":"The Repeats Pile Up"; k=["feedback","Read about Feedback"];
+    p=`At ${S.fb}% feedback, each echo is almost as loud as the one before.${buried?` ${lead} is lost.`:""}`;
+    q="Never push it near the top, because a delay can build up and run away."; }
+  else if(gap<SAFE){
+    h=`The ${byRev?"Reverb":"Delay"} ${buried?"Buries":"Starts to Blur"} the Next Line`;
+    p=buried?`${lead} is lost under the effects, so the words run together. Most of that is the ${who}.`:`${lead} stands only ${gap}${nb}dB above the effects, mainly the ${who}.`;
+    if(byRev){ k=["desk","See the SQ6+ Desk"];
+      q=S.dec>1.5?`Shorten the decay first. A good start for a voice is 1 to 1.5${nb}seconds.`:S.rs>-12?"The decay is already short, so turn the send down.":"Shorten the decay a little, so the tail dies before the next line."; }
+    else q=S.fb>25?"Two repeats are a good target, so bring the feedback to 15 to 25%.":ms()===667?"This delay lands on the beat, so turn its send down.":`A repeat hides best on the beat, which is 667${nb}ms in this song.`; }
+  else { h="The Next Line Starts Clean"; p=gap>25?"The effects have almost died before the next line starts.":`${lead} stands ${gap}${nb}dB above the effects.`;
+    p+=d&&ms()>=80?` The delay gives ${n>9?"more than 9":n} repeat${n===1?"":"s"}${n===2?", which is a good target":""}.`:"";
+    if(r&&S.pre>100) q="If you hear a separate slap after each word, the gap is too long.";
+    else if(r&&S.pre<20) q=`A gap this short makes the voice feel further away. Start at about 40${nb}ms.`;
+    else if(d&&ms()<80) q=`Under about 80${nb}ms a delay thickens the voice, and you hear no second one.`;
+    else if(r&&S.rs>-6||d&&S.ds>-6){ q="If you hear the effect as a separate thing, turn its send down."; k=["decibel","Read about the Decibel"]; }
+    else if(r&&S.dec<.9) q="If held notes stop dead and the reverb is a short fizz, lengthen the decay.";
+    else if(r&&S.dec>1.5) q="A long tail is safe only while it is quiet. Raise the send and see.";
+    else if(d&&ms()!==667) q=`One beat of this song is 667${nb}ms, and a repeat on the beat hides best.`;
+    else q=r?"The gap lets the last word start cleanly, and the tail dies in time.":"A quiet delay can make a voice bigger and takes less space than reverb."; }
+  const l=link(...k)+(k[0]==="decibel"?link("desk","See the SQ6+ Desk"):link("decibel","Read about the Decibel"));
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}, m0=M, seen=new Set(); let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const dec of [.5,1.25,2.2,3]) for(const pre of [0,40,150]) for(const rs of [OFF,-20,-12,-3,0]) for(const time of [50,500,670,900]) for(const fb of [0,20,50,90]) for(const ds of [OFF,-18,-8,0]){
+    Object.assign(S,{dec,pre,rs,time,fb,ds}); M=quick(); const w=words(); if(!seen.has(w)){ seen.add(w); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); } }
+  Object.assign(S,keep); M=m0; ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+const memo={}; function quick(){ const k=JSON.stringify(S); return memo[k]||(memo[k]=model()); }
+
+/* ---------- Hands ---------- */
+const set=(k,v)=>{ const e=$(k), st=+e.step, x=clamp(Math.round(v/st)*st,+e.min,+e.max), y=+x.toFixed(2); if(y!==S[k]){ S[k]=y; hush(); update(); } };
+function wire(){
+  const time=e=>(e.clientX-stage.getBoundingClientRect().left-G.P.x-PAD)/(G.P.w-PAD)*END;
+  const drag=(n,where,go)=>{ let off=0;
+    n.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add("is-held"); off=time(e)-where(); });
+    n.addEventListener("pointermove",e=>{ if(n.hasPointerCapture(e.pointerId)) go(time(e)-off); });
+    ["pointerup","pointercancel"].forEach(k=>n.addEventListener(k,()=>n.classList.remove("is-held")));
+    n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false}); };
+  drag(el.hd,()=>Math.min(tailEnd(),END-.045),t=>{ const a=LOOK+S.pre/1000, l=M.rev[Math.round(a/DT)]; set("dec",(t-a)*60/Math.max(3,l-FLOOR)); });
+  drag(el.ht,()=>ms()/1000,t=>set("time",t*1000));
+}
+for(const k in FIRST) $(k).addEventListener("input",e=>set(k,+e.target.value));
+$("reset").addEventListener("click",()=>{ hush(); Object.assign(S,FIRST); update(); });
+
+/* ---------- Sound. It is made in the browser, and only after a press of Play ---------- */
+let ctx=null, live=null;
+function voice(rate){                                                // the same words as the drawing. A hiss, then a sung vowel
+  const n=Math.ceil(END*rate), last=new Float32Array(n), all=new Float32Array(n); let ph=0,h0=0;
+  for(let i=0;i<n;i++){ const t=i/rate; ph+=2*Math.PI*(t<NEXT?220:247)*(1+.004*Math.sin(2*Math.PI*5.5*t))/rate;
+    const v=(Math.sin(ph)+.6*Math.sin(2*ph)+.7*Math.sin(3*ph)+.35*Math.sin(4*ph)+.15*Math.sin(5*ph))*.55, w=Math.random()*2-1, s=(w-h0)*.9; h0=w;
+    const one=(l,u)=>l<-55?0:Math.pow(10,l/20)*(u<.1?s:v);
+    const a=one(level(LAST,t),t), b=one(level(LINE,t-NEXT),t-NEXT); last[i]=a; all[i]=a+b; }
+  return [last,all];
+}
+function hush(){ if(!live) return; live.gain.gain.setTargetAtTime(0,ctx.currentTime,.015); const l=live; live=null; setTimeout(()=>{ l.nodes.forEach(n=>{ try{n.stop();}catch(e){} }); l.gain.disconnect(); },120);
+  el.now.style.visibility="hidden"; $("play").textContent="Play"; }
+function sound(){
+  const A=window.AudioContext||window.webkitAudioContext; if(!A) return; ctx=ctx||new A(); ctx.resume();
+  const rate=ctx.sampleRate, buf=a=>{ const b=ctx.createBuffer(1,a.length,rate); b.copyToChannel(a,0); return b; }, amp=d=>Math.pow(10,d/20);
+  const [last,all]=voice(rate), gain=ctx.createGain(); gain.gain.value=.3; gain.connect(ctx.destination);
+  const src=ctx.createBufferSource(), fx=ctx.createBufferSource(); src.buffer=buf(all); fx.buffer=buf(last); src.connect(gain);
+  const node=(v)=>{ const g=ctx.createGain(); g.gain.value=v; return g; };
+  if(S.rs>OFF){ const n=Math.ceil(S.dec*rate), ir=new Float32Array(n); for(let i=0;i<n;i++) ir[i]=(Math.random()*2-1)*Math.pow(10,-3*i/n);
+    const c=ctx.createConvolver(); c.normalize=false; c.buffer=buf(ir); const d=ctx.createDelay(1); d.delayTime.value=S.pre/1000;
+    const g=node(amp(S.rs)/Math.sqrt(rate*DT*peak/3)); fx.connect(d).connect(c).connect(g).connect(gain); }
+  if(S.ds>OFF){ const d=ctx.createDelay(2), f=node(S.fb/100), g=node(amp(S.ds)); d.delayTime.value=ms()/1000; fx.connect(d); d.connect(f).connect(d); d.connect(g).connect(gain); }
+  const t0=ctx.currentTime+.06; src.start(t0); fx.start(t0); const me=live={gain,nodes:[src,fx]}; $("play").textContent="Stop";
+  if(!still.matches) el.now.style.visibility="visible";
+  const step=()=>{ if(live!==me) return; const t=ctx.currentTime-t0; if(t>END){ hush(); return; } const x=G.X(Math.max(0,t)); el.now.setAttribute("transform",`translate(${f1(x)} 0)`); requestAnimationFrame(step); }; step();
+}
+$("play").addEventListener("click",()=>live?hush():sound());
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1){ hush(); build(); } }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>
