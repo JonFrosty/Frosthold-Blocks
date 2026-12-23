@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a Decibel Step Means</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --add:var(--emerald-light); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --add:var(--emerald); } .btn.is-on{color:var(--surface);} .control .value{color:var(--text);} svg .big{fill:var(--text);} }
+  /* A finger may scroll the page up and down from the drawing, except on the gold handle. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .big{font-family:var(--display);font-weight:500;font-size:22px;fill:var(--hi);font-variant-numeric:lining-nums;}
+  svg .size{font-weight:700;fill:var(--text);}
+  .plot{fill:var(--surface);}
+  .rest{fill:var(--surface-raised);} .was{fill:var(--accent);} .new{fill:var(--add);}
+  .steps{cursor:ew-resize;} .steps .area{fill:transparent;}
+  .handle{touch-action:none;} .handle .grab{fill:transparent;}
+  .handle .knob{fill:var(--hi);stroke:var(--surface);stroke-width:2;transition:r var(--t-fast) var(--ease);}
+  .steps:hover .knob,.steps.is-held .knob{r:11px;}
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  .links a.next{font-variant-numeric:lining-nums;}
+  /* controls. Three groups, and the slider takes the spare width */
+  .controls{display:grid;grid-template-columns:1fr;}
+  #start{flex:1;width:0;min-width:0;height:40px;} #startv{min-width:52px;text-align:right;}
+  .control .label,.control label{white-space:nowrap;}
+  #start:focus-visible{outline-offset:0;}
+  .btn-row{flex-wrap:nowrap;} .btn-row .btn{white-space:nowrap;}
+  .btn[aria-pressed=false]{background:var(--surface-raised);}
+  @media (min-width:620px){ .controls{grid-template-columns:auto 1fr auto;} }
+  @media (min-width:620px){ #reset{width:100%;} #c-reset{min-width:96px;} }
+  @media (min-width:620px) and (max-width:759px){ .btn-row .btn{padding-left:var(--s2);padding-right:var(--s2);} }
+  @media (min-width:900px){ #rl{display:none;} }
+  /* In Notion's 704 px, and on a phone, each control has its label above, so the labels share one baseline */
+  @media (max-width:899px){
+    .control{display:grid;gap:var(--s1) var(--s2);}
+    #c-start{grid-template-columns:1fr auto;} #startv{grid-area:1/2;} #start{grid-area:2/1/3/3;width:100%;}
+  }
+  @media (max-width:619px){ .btn-row{gap:var(--s1);} .btn-row .btn{flex:1 1 0;padding-left:0;padding-right:0;} #c-reset{display:flex;justify-content:space-between;} }
+  /* The article links share the heading's line on a wide screen */
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">What a Decibel Step Means</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Choose a step, drag it up the stairs, and watch how much power it adds.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Step</legend>
+      <div class="control"><span class="label" id="sl">Louder By</span><div class="btn-row" role="group" aria-labelledby="sl">
+        <button class="btn" type="button" data-step="1">1&nbsp;dB</button>
+        <button class="btn" type="button" data-step="3">3&nbsp;dB</button>
+        <button class="btn" type="button" data-step="6">6&nbsp;dB</button>
+        <button class="btn" type="button" data-step="10">10&nbsp;dB</button>
+      </div></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Starting Level</legend>
+      <div class="control" id="c-start"><label for="start">Starts At</label><input type="range" id="start" min="0" step="1"><output class="value" id="startv" for="start"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <div class="control" id="c-reset"><span class="label" id="rl">Start Again</span><button class="btn" id="reset" type="button">Reset</button></div>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Live Sound Mixing skill. One dot is the power at 0&nbsp;dB. The power is worked out.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { gain:"#", eq:"#", microphone:"#", feedback:"#", signalPath:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #gain=abc123;feedback=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+const TOP=20, COLS=TOP+1, FIRST={step:3,start:0};     // the stairs run from 0 to +20 dB, which is 1 to 100 dots
+const S={...FIRST}, D={...FIRST};                     // S is what was asked for, D is what is drawn while it glides there
+const power = db => 10**(db/10);                      // the whole of the left drawing, in one line
+const nb="\u00A0";
+const STEPS={
+  1:{ p:"About a Quarter More", e:"Just Heard", h:"1"+nb+"dB is About the Smallest Change You Can Hear",
+      t:"Every 1"+nb+"dB step is about a quarter more power, yet to the ear each one is the same size. That goes for a boost or a cut on the equaliser too.", link:["eq","Read about the Equaliser"] },
+  3:{ p:"About Double", e:"Noticeable", h:"3"+nb+"dB is Noticeable, but Not Twice as Loud",
+      t:"Every 3"+nb+"dB step is about double the power, yet to the ear each one is the same size. If a microphone starts to ring, pull it back by about 3"+nb+"dB first.", link:["feedback","Read about Feedback"] },
+  6:{ p:"About 4 Times", e:"Clearly Noticeable", h:"6"+nb+"dB is Clearly Noticeable",
+      t:"Every 6"+nb+"dB step is about 4 times the power, yet to the ear each one is the same size. Halving the distance from the mouth to the microphone gives you about 6"+nb+"dB.", link:["microphone","Read about Microphones"] },
+  10:{ p:"10 Times", e:"About Twice as Loud", h:"10"+nb+"dB is Roughly Twice as Loud",
+      t:"Every 10"+nb+"dB step is 10 times the power, yet to the ear each one is the same size. If someone asks for half as loud, that is about 10"+nb+"dB down, and not 3"+nb+"dB.", link:["signalPath","See the Signal Path"] }
+};
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+let W=0, G, el={}, raf=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f1=v=>(+v).toFixed(1);
+const count=v=>v>=9.95?String(Math.round(v)):String(+v.toFixed(1));
+const at=v=>(v>0?"+":"")+v+nb+"dB";
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=540, big=W>1000, m=wide?20:14, y=70; let P, E, H;
+  if(wide){ const h=big?300:240; P={x:m,y,w:h,h}; E={x:m+h+(big?40:30),y,h}; E.w=W-m-E.x; H=y+h+40; }
+  else { const w=W-2*m; P={x:m,y,w,h:w}; E={x:m,y:y+w+40+66,w,h:190}; H=E.y+E.h+36; }
+  const pad=8, cell=(P.w-2*pad)/10, r=cell*.38;
+  // Stairs. Every tread is 1 dB wide and 1 dB high, so every step of the same size looks the same
+  const ex=E.x+pad, cw=(E.w-2*pad)/COLS, rise=(E.h-34-14)/TOP, foot=E.y+E.h;
+  const X=l=>ex+l*cw, Y=l=>foot-14-l*rise;
+  G={P,E,H,cell,r,pad,X,Y,cw,foot,dx:i=>P.x+pad+cell*(i%10+.5),dy:i=>P.y+P.h-pad-cell*(Math.floor(i/10)+.5)};
+  let bars=""; for(let l=0;l<COLS;l++) bars+=`<rect x="${f1(X(l)+.75)}" y="${f1(Y(l))}" width="${f1(cw-1.5)}" height="${f1(foot-Y(l))}"/>`;
+  let dots=""; for(let i=0;i<100;i++) dots+=`<circle cx="${f1(G.dx(i))}" cy="${f1(G.dy(i))}" r="${f1(r)}"/>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Left, one hundred dots of sound power, lit up to the level now. Right, an even staircase of decibels with the chosen step marked on it.">
+  <clipPath id="cw"><rect id="w1" x="0" y="0" width="0" height="${H}"/></clipPath><clipPath id="cn"><rect id="w2" x="0" y="0" width="0" height="${H}"/></clipPath>
+  <clipPath id="ce"><rect x="${E.x}" y="${E.y}" width="${E.w}" height="${E.h}" rx="8"/></clipPath>
+  <rect class="plot" x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8"/><rect class="plot" x="${E.x}" y="${E.y}" width="${E.w}" height="${E.h}" rx="8"/>
+  <text class="head" x="${P.x}" y="${P.y-43}">Sound Power</text><text class="big" id="pv" x="${P.x}" y="${P.y-14}"></text>
+  <text class="head" x="${E.x}" y="${E.y-43}">What You Hear</text><text x="${E.x+E.w}" y="${E.y-43}" text-anchor="end">Level in dB</text><text class="big" id="ev" x="${E.x}" y="${E.y-14}"></text>
+  <g class="rest">${dots}</g><path class="was" id="dw"/><path class="new" id="dn"/>
+  <circle class="was" cx="${P.x+6}" cy="${P.y+P.h+20}" r="6"/><text x="${P.x+18}" y="${P.y+P.h+25}">Before</text>
+  <circle class="new" cx="${P.x+84}" cy="${P.y+P.h+20}" r="6"/><text id="ad" x="${P.x+96}" y="${P.y+P.h+25}"></text>
+  <g class="steps" id="steps"><g clip-path="url(#ce)"><g class="rest">${bars}</g><g class="was" clip-path="url(#cw)">${bars}</g><g class="new" clip-path="url(#cn)">${bars}</g></g>
+  <text class="size" id="sz" text-anchor="end"></text><rect class="area" x="${E.x}" y="${E.y}" width="${E.w}" height="${E.h}"/>
+  <g class="handle" id="knob"><circle class="grab" r="22"/><circle class="knob" r="9"/></g></g>`;
+  for(let l=0;l<=TOP;l+=5) s+=`<text x="${f1(X(l+.5))}" y="${foot+25}" text-anchor="middle">${l?"+"+l:0}</text>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+// The part of the dots between two amounts. A share of a dot is drawn as a slice of it.
+function slices(a,b){
+  const snap=v=>Math.abs(v-Math.round(v))<.13?Math.round(v):v; a=snap(a); b=snap(b); const r=G.r; let d="";
+  for(let i=Math.floor(a);i<b&&i<100;i++){ const u=Math.max(0,a-i), v=Math.min(1,b-i), x=G.dx(i), y=G.dy(i); if(v-u<=0) continue;
+    if(v-u>.999){ d+=`M${f1(x-r)} ${f1(y)}a${f1(r)} ${f1(r)} 0 1 1 ${f1(2*r)} 0a${f1(r)} ${f1(r)} 0 1 1 ${f1(-2*r)} 0Z`; continue; }
+    const p=t=>`${(x+r*Math.sin(2*Math.PI*t)).toFixed(2)} ${(y-r*Math.cos(2*Math.PI*t)).toFixed(2)}`;
+    d+=`M${f1(x)} ${f1(y)}L${p(u)}A${r.toFixed(2)} ${r.toFixed(2)} 0 ${v-u>.5?1:0} 1 ${p(v)}Z`; }
+  return d;
+}
+function draw(){
+  const {X,Y,E,cw}=G, a=D.start, b=a+D.step;
+  el.dw.setAttribute("d",slices(0,power(a))); el.dn.setAttribute("d",slices(power(a),power(b)));
+  el.w1.setAttribute("width",X(a+1)); el.w2.setAttribute("x",X(a+1)); el.w2.setAttribute("width",Math.max(0,X(b+1)-X(a+1)));
+  el.knob.setAttribute("transform",`translate(${f1(X(a+.5))} ${f1(Y(a))})`);
+  // the size of the step stands on its top tread, and is lifted clear of any tread it reaches over
+  const right=Math.max(X(b+1)-1,X(0)+48); el.sz.setAttribute("x",f1(right)); el.sz.setAttribute("y",f1(Y(Math.max(b,(right-X(0))/cw-1))-10));
+}
+function update(glide){
+  S.start=clamp(S.start,0,TOP-S.step); const T=STEPS[S.step];
+  el.pv.textContent=T.p; el.ev.textContent=T.e; el.sz.textContent="+"+S.step+nb+"dB"; el.ad.textContent="Added by the Step";
+  const sl=$("start"); sl.max=TOP-S.step; sl.value=S.start; sl.setAttribute("aria-valuetext",at(S.start)); $("startv").textContent=at(S.start);
+  document.querySelectorAll("[data-step]").forEach(n=>{ const on=+n.dataset.step===S.step; n.classList.toggle("is-on",on); n.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+  cancelAnimationFrame(raf);
+  if(!glide||still.matches){ Object.assign(D,S); draw(); return; }
+  const from={...D}, t0=performance.now();
+  const go=t=>{ const u=clamp((t-t0)/300,0,1), k=1-(1-u)**3; D.step=from.step+(S.step-from.step)*k; D.start=from.start+(S.start-from.start)*k; draw(); if(u<1) raf=requestAnimationFrame(go); };
+  raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+const dots=v=>count(v)+(count(v)==="1"?" dot":v<.95?" of a dot":" dots");
+function words(){
+  const T=STEPS[S.step], a=power(S.start), add=l=>power(l+S.step)-power(l);
+  const p=S.start===0 ? `Down here the step adds about ${dots(add(0))} of power. At the top of the stairs the same step adds about ${count(add(TOP-S.step))}.`
+    : `Starting at ${at(S.start)}, the step adds about ${dots(add(S.start))} of power to the ${count(a)} already there. At the foot of the stairs the same step adds about ${count(add(0))}.`;
+  const l=link(...T.link)+link("gain","Read about Gain");
+  return `<h3>${T.h}</h3><p>${p}</p><p>${T.t}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const k in STEPS) for(let l=0;l<=TOP-k;l++){ S.step=+k; S.start=l; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const n=el.steps, level=e=>(e.clientX-stage.getBoundingClientRect().left-G.X(0))/G.cw-.5; let off=0;
+  const set=v=>{ const s=clamp(Math.round(v),0,TOP-S.step); if(s!==S.start){ S.start=s; update(); } };
+  n.addEventListener("pointerdown",e=>{ if(e.button) return; e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add("is-held");
+    const l=level(e); off=l>S.start-1.5&&l<S.start+S.step+.5||e.target.closest("#knob") ? l-S.start : S.step/2; set(l-off); });   // take hold of the step, or bring it to the hand
+  n.addEventListener("pointermove",e=>{ if(n.hasPointerCapture(e.pointerId)) set(level(e)-off); });
+  ["pointerup","pointercancel"].forEach(k=>n.addEventListener(k,()=>n.classList.remove("is-held")));
+  el.knob.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+$("start").addEventListener("input",e=>{ S.start=+e.target.value; update(); });
+document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{ S.step=+b.dataset.step; update(true); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,FIRST); update(true); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

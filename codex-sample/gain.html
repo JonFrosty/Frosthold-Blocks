@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setting the Gain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --go:var(--emerald-light); --stop:var(--error); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --go:var(--emerald); } .btn.is-on{color:var(--surface);} }
+  /* A finger may scroll the page from the drawing, except on the gain knob. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  svg .bad{font-weight:700;fill:var(--stop);}
+  .plot{fill:var(--surface);}
+  .mid{stroke:var(--text-muted);stroke-opacity:.22;stroke-width:1;}
+  .wave{fill:none;stroke:var(--accent);stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;}
+  .hiss{fill:none;stroke:var(--text-muted);stroke-width:1;stroke-linejoin:round;}
+  .lost{fill:var(--stop);fill-opacity:.35;}
+  .flat{fill:none;stroke:var(--stop);stroke-width:3;stroke-linecap:round;}
+  .ceil{stroke:var(--stop);stroke-width:1.5;fill:none;}
+  .pkl{stroke:var(--text-muted);stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round;fill:none;}
+  .flow{fill:none;stroke:var(--go);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;} .tip{fill:var(--go);}
+  .now{stroke:var(--text);stroke-opacity:.5;stroke-width:1;}
+  .box{fill:var(--surface);}
+  .rim{fill:none;stroke:var(--surface-raised);stroke-width:6;stroke-linecap:round;}
+  .arc{fill:none;stroke:var(--hi);stroke-width:6;stroke-linecap:round;}
+  .cap{fill:var(--accent);} .cap-in{fill:var(--purple);} .pointer{stroke:var(--hi);stroke-width:4;stroke-linecap:round;}
+  #knob{cursor:ns-resize;touch-action:none;} #knob .grab{fill:transparent;}
+  #knob .cap{transition:r var(--t-fast) var(--ease);}
+  .slot{stroke:var(--page);stroke-width:6;stroke-linecap:round;} .tick{stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1.5;stroke-linecap:round;}
+  .fcap{fill:var(--accent);} .fline{stroke:var(--purple);stroke-width:2;}
+  .seg{fill:var(--surface-raised);} .seg.g{fill:var(--go);} .seg.y{fill:var(--hi);}
+  .lamp{fill:var(--surface-raised);transition:fill var(--t-fast) var(--ease);} .lamp.lit{fill:var(--stop);}
+  .avg{fill:var(--text);}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  #gain{flex:1;width:0;min-width:0;height:40px;} #gain:focus-visible{outline-offset:-4px;} #gv{min-width:46px;text-align:right;}
+  .btn-row .btn{flex:1 1 auto;} #play{min-width:90px;width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:auto 1fr auto;} }
+  /* In Notion's 704 px the name and value sit above the slider, which then has the whole width. It keeps a 40 px touch height */
+  @media (min-width:620px) and (max-width:879px){
+    .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;} #gain{grid-area:2/1/3/3;width:100%;margin:-8px 0 -12px;} .control label,#gv{position:relative;z-index:1;pointer-events:none;}
+    #gain:focus-visible{outline:none;} .control:has(#gain:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  @media (min-width:1020px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Setting the Gain</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Turn the gain up until the verse averages 0, then switch to the loudest chorus.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Singer</legend><div class="btn-row">
+      <button class="btn" type="button" data-part="verse">Verse</button>
+      <button class="btn" type="button" data-part="chorus">Loudest Chorus</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Desk</legend>
+      <div class="control"><label for="gain">Gain</label><input type="range" id="gain" min="20" max="60" step="1"><output class="value" id="gv" for="gain"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="play" type="button">Pause</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Live Sound Mixing skill. The voice is an example, and its hiss is drawn large.</p>
+</section>
+<script>
+// Addresses of the Codex articles. A link whose value is "#" is not drawn.
+const LINKS = { microphone:"#", compressor:"#", feedback:"#", decibel:"#", signalPath:"#" };
+// The public file holds no page addresses. Notion passes them after the # sign on the embed,
+// as key=pageid pairs joined by semicolons, such as #decibel=abc123;feedback=def456.
+for (const [k, v] of new URLSearchParams(location.hash.slice(1).replace(/;/g, "&"))) {
+  if (k in LINKS && /^[0-9a-f]{32}$/.test(v)) LINKS[k] = "https://app.notion.com/p/" + v;
+}
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// From the skill. The meter shows -40 to +10, the Pk light comes on at +15 and the desk clips at +18.
+const LO=-40, HI=10, PK=15, TOP=18;
+// The example voice. The chorus averages 0 with 40 dB of gain, its peaks stand 10 dB above its average,
+// and the verse is 12 dB quieter. The hiss and the 10 dB the fader can add are part of the example too.
+const RIGHT=40, CREST=10, VERSE=-12, HISS=.012, FMAX=10, GMIN=20, GMAX=60;
+const S={ g:30, part:"verse" };
+const amp=d=>Math.pow(10,d/20), dbOf=a=>20*Math.log10(Math.max(a,1e-6)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* One sung phrase. Words are [start, end, strength]. Each cycle is drawn, so that a cut top can be seen. */
+const N=1800, CYCLES=38;
+const WORDS=[[.05,.17,.62],[.16,.25,.45],[.29,.46,1],[.45,.53,.5],[.57,.66,.66],[.65,.83,.94],[.86,.96,.55]];
+const envelope=t=>{ let e=0; for(const [a,b,s] of WORDS) if(t>a&&t<b){ const u=(t-a)/(b-a); e=Math.max(e,s*Math.pow(Math.sin(Math.PI*Math.pow(u,.7)),.8)); } return e; };
+const env=Array.from({length:N+1},(_,i)=>envelope(i/N));
+const carrier=env.map((_,i)=>{ const p=2*Math.PI*(CYCLES*i/N+.25*Math.sin(2*Math.PI*3*i/N)); return Math.sin(p)+.34*Math.sin(2*p)+.16*Math.sin(3*p); });
+const rms=a=>Math.sqrt(a.reduce((s,v)=>s+v*v,0)/a.length);
+function shaped(k){ const a=env.map((e,i)=>Math.pow(e,k)*carrier[i]), m=Math.max(...a.map(Math.abs)); return a.map(v=>v/m); }
+// find the shape whose loudest peak stands exactly CREST dB above its average
+let k0=.05,k1=6; for(let i=0;i<40;i++){ const k=(k0+k1)/2; -dbOf(rms(shaped(k)))<CREST?k0=k:k1=k; }
+const VOICE=shaped((k0+k1)/2);                                     // peak 1, average CREST dB below
+let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647*2-1;
+const NOISE=Array.from({length:N+1},rnd);
+
+/* The sums. 1 is the most the desk can carry, which is +18 on the meter. */
+const partOf=(p=S.part)=>p==="verse"?VERSE:0;
+const avgOf=(p=S.part)=>S.g-RIGHT+partOf(p);                        // average on the meter scale, before any clipping
+const peakOf=(p=S.part)=>avgOf(p)+CREST;
+const after=p=>{ const k=amp(peakOf(p)-TOP); return VOICE.map(v=>v*k); };
+const chop=v=>clamp(v,-1,1);
+// The fader is set once for the chorus, so that the chorus is as loud in the room whatever the gain.
+const fader=()=>Math.min(FMAX, -(dbOf(rms(after("chorus").map(chop)))+TOP));
+const smooth=a=>{ const w=70,q=a.map(v=>v*v),o=[]; let s=0; for(let i=-w;i<=N;i++){ if(i+w<=N) s+=q[i+w]; if(i-w-1>=0) s-=q[i-w-1]; if(i>=0) o.push(dbOf(Math.sqrt(Math.max(0,s)/(2*w+1)))+TOP); } return o; };
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const PEAK_T=VOICE.reduce((b,v,i)=>Math.abs(v)>Math.abs(VOICE[b])?i:b,0)/N;
+let W=0, G, el={}, playing=!still, head=PEAK_T, last=0, LEVEL=[];
+
+const nb="\u00A0", num=v=>{ const r=Math.round(v); return (r<0?"\u2212":"")+Math.abs(r); };
+const signed=v=>(Math.round(v)>0?"+":"")+num(v), dB=v=>num(v)+nb+"dB";
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=460, big=W>=900, m=wide?16:14; let H,mic,pre,room,kb,fb,M,y;
+  if(wide){
+    const col=big?150:120, x=m+col+18, w=W-m-(big?92:88)-x;
+    mic={x,y:36,w,h:46}; pre={x,y:118,w,h:166}; room={x,y:320,w,h:92};
+    kb={x:m,y:pre.y,w:col,h:pre.h}; fb={x:m,y:room.y,w:col,h:room.h};
+    M={x:W-m-(big?66:62),y:mic.y,w:big?24:20,h:pre.y+pre.h-mic.y}; H=428;
+  } else {
+    const w=W-2*m; mic={x:m,y:36,w,h:46}; kb={x:m,y:118,w:112,h:150}; M={x:W-m-62,y:118,w:22,h:150};
+    pre={x:m,y:340,w,h:126}; fb={x:m,y:536,w:76,h:92}; room={x:m+92,y:536,w:w-92,h:92}; H=668;
+  }
+  const K={x:kb.x+kb.w/2,y:kb.y+kb.h/2,r:big?36:32}, full=pre.h/2*.8, rs=room.h/2/.5;
+  const F={x:fb.x+fb.w/2+(wide?0:7),a:fb.y+16,b:fb.y+fb.h-16};
+  F.at=d=>{ const u=d>=-10?(FMAX-d)/(FMAX+10)*.62:.62+(-10-d)/30*.38; return F.a+clamp(u,0,1)*(F.b-F.a); };
+  const lampY=M.y+8, bar={y:M.y+24,h:M.h-24}, YM=v=>bar.y+(HI-v)/(HI-LO)*bar.h;
+  G={mic,pre,room,K,F,M,bar,YM,full,rs,wide};
+  const cy=p=>p.y+p.h/2, mid=p=>`<rect class="plot" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/><path class="mid" d="M${p.x} ${cy(p)}h${p.w}"/>`;
+  const clip=(id,p)=>`<clipPath id="${id}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/></clipPath>`;
+  const tip=(x,y,d)=>`<path class="tip" d="${d==="r"?`M${x} ${y}l-9 -5v10z`:`M${x} ${y}l-5 -9h10z`}"/>`;
+  const box=p=>`<rect class="box" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A weak voice leaves the microphone, the gain makes it bigger, and the fader sends it to the room. A meter shows the level straight after the gain.">
+  ${clip("c1",mic)}${clip("c2",pre)}${clip("c3",room)}${mid(mic)}${mid(pre)}${mid(room)}${box(kb)}${box(fb)}`;
+  // captions
+  const right=p=>p.x+p.w;
+  s+=`<text class="head" x="${mic.x}" y="${mic.y-10}">From the Microphone</text><text class="head" x="${pre.x}" y="${pre.y-10}">After the Gain</text><text class="head" x="${room.x}" y="${room.y-10}">In the Room</text>`;
+  if(mic.w>220) s+=`<text x="${right(mic)}" y="${mic.y-10}" text-anchor="end">Magnified</text>`;
+  s+=`<text class="head" x="${kb.x}" y="${kb.y-10}">Gain</text><text class="hi" id="kv" x="${right(kb)}" y="${kb.y-10}" text-anchor="end"></text><text class="head" x="${fb.x}" y="${fb.y-10}">Fader</text>`;
+  s+= wide?`<text class="head" id="fv" x="${right(fb)}" y="${fb.y-10}" text-anchor="end"></text>`:`<text class="head" id="fv" x="${fb.x}" y="${fb.y+fb.h+22}"></text>`;
+  // legends. The ceiling and the Pk line, then the hiss
+  const ly=wide?pre.y-10:pre.y+pre.h+22, lx=wide?right(pre)-172:pre.x;
+  s+=`<path class="ceil" d="M${lx} ${ly-5}h18"/><text x="${lx+25}" y="${ly}">Ceiling</text><path class="pkl" d="M${lx+(wide?90:104)} ${ly-5}h18"/><text x="${lx+(wide?115:129)}" y="${ly}">Pk Light</text>`;
+  const hy=wide?room.y-10:room.y+room.h+22, hx=right(room)-54;
+  s+=`<path class="hiss" d="M${hx} ${hy-5}l2 -4l3 7l3 -8l3 9l3 -7l3 5l2 -2"/><text x="${right(room)}" y="${hy}" text-anchor="end">Hiss</text>`;
+  // the way the signal travels
+  if(wide){
+    s+=`<path class="flow" d="M${mic.x-5} ${cy(mic)}H${K.x}V${kb.y-8}M${right(kb)+3} ${cy(kb)}H${pre.x-9}M${K.x} ${kb.y+kb.h+4}V${fb.y-8}M${right(fb)+3} ${cy(fb)}H${room.x-9}"/>`
+      +tip(K.x,kb.y-3,"d")+tip(pre.x-3,cy(pre),"r")+tip(K.x,fb.y-3,"d")+tip(room.x-3,cy(room),"r");
+  } else {
+    s+=`<path class="flow" d="M${K.x} ${mic.y+mic.h+4}V${kb.y-8}M${right(fb)+3} ${cy(fb)}H${room.x-9}"/>`+tip(K.x,kb.y-3,"d")+tip(room.x-3,cy(room),"r");
+  }
+  // waves
+  const c=cy(pre);
+  s+=`<g clip-path="url(#c1)"><path class="wave" id="w1"/></g>
+  <path class="pkl" d="M${pre.x+4} ${c-full*amp(PK-TOP)}H${right(pre)-4}M${pre.x+4} ${c+full*amp(PK-TOP)}H${right(pre)-4}"/>
+  <g clip-path="url(#c2)"><path class="lost" id="lost"/><path class="hiss" id="h2"/><path class="wave" id="w2"/></g>
+  <path class="ceil" d="M${pre.x} ${c-full}h${pre.w}M${pre.x} ${c+full}h${pre.w}"/><path class="flat" id="f2"/>
+  <g clip-path="url(#c3)"><path class="hiss" id="h3"/><path class="wave" id="w3"/><path class="flat" id="f3"/></g>
+  <path class="now" id="now"/>`;
+  // knob
+  const pt=(a,r)=>{ const q=(a-90)*Math.PI/180; return `${(K.x+r*Math.cos(q)).toFixed(2)} ${(K.y+r*Math.sin(q)).toFixed(2)}`; };
+  K.pt=pt; K.R=K.r+13;
+  s+=`<g id="knob"><rect class="grab" x="${kb.x}" y="${kb.y}" width="${kb.w}" height="${kb.h}"/><path class="rim" d="M${pt(-135,K.R)}A${K.R} ${K.R} 0 1 1 ${pt(135,K.R)}"/><path class="arc" id="arc"/><circle class="cap" cx="${K.x}" cy="${K.y}" r="${K.r}"/><circle class="cap-in" cx="${K.x}" cy="${K.y}" r="${K.r-6}"/><path class="pointer" id="ptr"/></g>`;
+  // fader. The long mark is 0
+  s+=`<path class="slot" d="M${F.x} ${F.a}V${F.b}"/>`;
+  for(const d of [10,5,0,-5,-10,-20,-30,-40]){ const l=d===0?12:7; s+=`<path class="tick" d="M${F.x-16} ${F.at(d)}h${-(l-3)}M${F.x+16} ${F.at(d)}h${l-3}"/>`; }
+  s+=`<text x="${F.x-(wide?31:29)}" y="${F.at(0)+5}" text-anchor="end">0</text>`;
+  s+=`<g id="fcap"><rect class="fcap" x="${F.x-13}" y="-7" width="26" height="14" rx="4"/><path class="fline" d="M${F.x-9} 0h18"/></g>`;
+  // meter
+  s+=`<text class="head" x="${M.x}" y="${M.y-10}">Meter</text><circle class="lamp" id="lamp" cx="${M.x+M.w/2}" cy="${lampY}" r="8"/><text id="pkt" x="${M.x+M.w+8}" y="${lampY+5}">Pk</text>`;
+  const n=20, sh=bar.h/n; for(let i=0;i<n;i++) s+=`<rect class="seg" data-i="${i}" x="${M.x}" y="${(bar.y+bar.h-(i+1)*sh+1).toFixed(2)}" width="${M.w}" height="${(sh-2).toFixed(2)}" rx="1.5"/>`;
+  for(let v=LO;v<=HI;v+=10) s+=`<text x="${M.x+M.w+8}" y="${YM(v)+(v===LO?1:v===HI?9:5)}">${signed(v)}</text>`;
+  s+=`<path class="avg" id="avg" d="M0 0l-9 -6v12z"/>`;
+  // average and peak in figures
+  if(wide){ const x=M.x; s+=`<text class="head" x="${x}" y="${room.y+16}">Average</text><text class="head" id="av" x="${x}" y="${room.y+37}"></text><text class="head" x="${x}" y="${room.y+67}">Peak</text><text class="head" id="pv" x="${x}" y="${room.y+88}"></text>`; }
+  else s+=`<text class="head" id="av" data-l="Average " x="${m}" y="298"></text><text class="head" id="pv" data-l="Peak " x="${W-m}" y="298" text-anchor="end"></text>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e); el.segs=[...stage.querySelectorAll(".seg")];
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+const trace=(p,a,k)=>{ const c=p.y+p.h/2; let d=""; for(let i=0;i<=N;i++) d+=(i?"L":"M")+(p.x+i/N*p.w).toFixed(1)+" "+(c-a[i]*k).toFixed(2); return d; };
+// The runs where the wave is cut. top is the flat line, and lost is the shape that is gone.
+function cuts(p,a,k,lost){ const c=p.y+p.h/2, x=i=>(p.x+i/N*p.w).toFixed(1); let d="";
+  for(let i=0;i<=N;i++) if(Math.abs(a[i])>1){ const sg=Math.sign(a[i]), i0=i; let q=""; while(i<=N&&a[i]*sg>1){ q+=`L${x(i)} ${(c-a[i]*k).toFixed(1)}`; i++; } const y=(c-sg*k).toFixed(1);
+    d+=lost?`M${x(i0)} ${y}${q}L${x(i-1)} ${y}Z`:`M${x(i0)} ${y}H${x(i-1)}`; }
+  return d; }
+function update(){
+  const {mic,pre,room,K,F,M,YM,full,rs,wide}=G, a=after(), cut=a.map(chop), f=fader(), fk=amp(f), av=avgOf(), pk=peakOf();
+  el.w1.setAttribute("d",trace(mic,VOICE,(mic.h/2-3)*amp(partOf())));
+  el.w2.setAttribute("d",trace(pre,cut,full)); el.lost.setAttribute("d",cuts(pre,a,full,true)); el.f2.setAttribute("d",cuts(pre,a,full));
+  el.h2.setAttribute("d",trace(pre,NOISE,full*HISS));
+  el.w3.setAttribute("d",trace(room,cut,rs*fk)); el.f3.setAttribute("d",cuts(room,a,rs*fk)); el.h3.setAttribute("d",trace(room,NOISE,rs*fk*HISS));
+  const ang=-135+270*(S.g-GMIN)/(GMAX-GMIN);
+  el.arc.setAttribute("d",S.g>GMIN?`M${K.pt(-135,K.R)}A${K.R} ${K.R} 0 ${ang>45?1:0} 1 ${K.pt(ang,K.R)}`:"");
+  el.ptr.setAttribute("d",`M${K.pt(ang,K.r-20)}L${K.pt(ang,K.r-10)}`);
+  el.fcap.setAttribute("transform",`translate(0 ${F.at(f).toFixed(1)})`);
+  el.fv.textContent=f>=FMAX?"Full Up":signed(f)+nb+"dB"; el.kv.textContent=dB(S.g);
+  LEVEL=smooth(cut);
+  const lit=pk>=PK; el.lamp.classList.toggle("lit",lit); el.pkt.setAttribute("class",lit?"bad":"");
+  el.avg.setAttribute("transform",`translate(${M.x-4} ${YM(clamp(av,LO,HI))})`);
+  el.av.textContent=(el.av.dataset.l||"")+(av>HI?"Over +10":signed(av)+nb+"dB");
+  el.pv.textContent=(el.pv.dataset.l||"")+signed(Math.min(pk,TOP))+nb+"dB"; el.pv.setAttribute("class",lit?"bad":"head");
+  $("gain").value=S.g; $("gv").textContent=dB(S.g); $("gain").setAttribute("aria-valuetext",dB(S.g));
+  document.querySelectorAll("[data-part]").forEach(b=>{ const on=b.dataset.part===S.part; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  move(); const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+function move(){
+  const {mic,pre,room}=G, L=LEVEL[Math.round(head*N)], n=Math.round((L-LO)/2.5);
+  el.now.setAttribute("d",[mic,pre,room].map(p=>`M${(p.x+head*p.w).toFixed(1)} ${p.y}v${p.h}`).join(""));
+  el.segs.forEach((e,i)=>e.setAttribute("class","seg"+(i<n?(i<16?" g":" y"):"")));
+}
+function frame(t){ if(!playing) return; const dt=Math.min(50,t-last||16); last=t; head=(head+dt/9000)%1; move(); requestAnimationFrame(frame); }
+function setPlay(on){ playing=on; $("play").textContent=on?"Pause":"Play"; $("play").setAttribute("aria-label",on?"Pause the voice":"Play the voice"); if(on){ last=performance.now(); requestAnimationFrame(frame); } }
+
+/* ---------- Words ---------- */
+const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
+function words(){
+  const a=S.g-RIGHT, verse=S.part==="verse", v=a+VERSE, pk=peakOf(), who=verse?"verse":"chorus", f=fader(); let h,p,q,k;
+  const reads=x=>x>HI?"averages above the top of the coloured meter":`averages ${dB(x)} on the meter`;
+  if(a<=-FMAX){ k="microphone"; h="The Gain is Too Low"; p=`The ${who} ${reads(avgOf())}, so it sits close to the hiss.`;
+    q="The fader is at the top of its travel, and it lifts the hiss along with the voice."; }
+  else if(a<=-4){ k="microphone"; h="The Gain is a Little Low"; p=`The ${who} ${reads(avgOf())}. ${verse?`The chorus is 12${nb}dB louder and would still average only ${dB(a)}.`:"Turn it up until the average is around 0."}`;
+    q=`The fader has to add ${dB(f)} to make up for it, and the hiss comes up as well.`; }
+  else if(a<=3){ k="compressor"; h="The Gain is About Right";
+    p=verse?`The verse averages only ${dB(v)}, and that is fine. The chorus is 12${nb}dB louder and will average around 0.`:`The chorus averages around 0, where the green meets the yellow. Its loudest peak still has ${dB(TOP-pk)} to spare.`;
+    q="The fader sits near 0, the hiss stays low and no peak is cut."; }
+  else if(verse&&pk<PK){ k="feedback"; const ok=v>=-3; h=ok?"Right for the Verse, Too High for the Chorus":"The Gain is Too High for the Chorus";
+    p=`The verse ${ok?"averages around 0, so the meter looks right":`averages ${dB(v)} and looks safe`}. The chorus is 12${nb}dB louder, and its peaks ${a+CREST>TOP?"will be cut flat":a+CREST>=PK?"will light the red Pk light":"will come close to the red Pk light"}.`;
+    q="Set the gain on the loudest part, because people get louder in the service."; }
+  else if(pk>TOP){ k="feedback"; h="The Gain is Too High"; p=`The loudest peaks of the ${who} hit the ceiling at +18 and are cut flat. This is clipping, and it sounds harsh.`;
+    q="The fader only makes it quieter. Nothing after the gain can mend the flat tops."; }
+  else { k="feedback"; h=pk>=PK?"The Gain is Too High":"The Gain is a Little High"; p=`The ${who} ${reads(avgOf())}. ${pk>=PK?`Its peaks reach ${signed(pk)}, and the red Pk light warns that they are close to the ceiling.`:"Its peaks come close to the red Pk light."}`;
+    q=verse?`The chorus is 12${nb}dB louder still, so its peaks will be cut flat.`:"Turn the gain down a few dB, then bring the fader up to match."; }
+  const T={microphone:"Read about the Microphone",compressor:"Read about the Compressor",feedback:"Read about Feedback"};
+  const l=link(k,T[k])+link("decibel","Read about the Decibel")+link("signalPath","See the Signal Path");
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const part of ["verse","chorus"]) for(let g=GMIN;g<=GMAX;g++){ S.g=g; S.part=part; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const n=el.knob; let x,y,g;
+  n.addEventListener("pointerdown",e=>{ e.preventDefault(); n.setPointerCapture(e.pointerId); x=e.clientX; y=e.clientY; g=S.g; });
+  n.addEventListener("pointermove",e=>{ if(!n.hasPointerCapture(e.pointerId)) return; const v=clamp(Math.round(g+((e.clientX-x)-(e.clientY-y))/4),GMIN,GMAX); if(v!==S.g){ S.g=v; update(); } });
+  n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+$("gain").addEventListener("input",e=>{ S.g=+e.target.value; update(); });
+document.querySelectorAll("[data-part]").forEach(b=>b.addEventListener("click",()=>{ S.part=b.dataset.part; update(); }));
+$("play").addEventListener("click",()=>setPlay(!playing));
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build(); setPlay(playing);
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

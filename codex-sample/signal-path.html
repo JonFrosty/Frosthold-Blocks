@@ -36,13 +36,21 @@
   .loop .dash{stroke-dasharray:7 8;}
   .loop:hover path:not(.wide),.loop.is-on path:not(.wide){stroke:var(--hi);}
   .loop .wide{stroke:transparent;stroke-width:40;pointer-events:stroke;}
-  .controls{justify-content:space-between;}
+  /* One group. Pause on the left, and the key to the waves on the right */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .run{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3);}
   .key{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4);color:var(--text-muted);}
   .key span{display:inline-flex;align-items:center;gap:var(--s2);}
   .key svg{width:30px;height:20px;flex:none;}
   #play{min-width:90px;}
-  @media (min-width:620px) and (max-width:703px){ .key{column-gap:var(--s2);} .key span{gap:var(--s1);} }  /* the key stays on one line beside Pause */
+  @media (min-width:620px) and (max-width:759px){ .key{column-gap:var(--s2);} .key span{gap:var(--s1);} #play{min-width:80px;} }  /* the key stays on one line beside Pause */
   .readout p + p{margin-top:var(--s1);}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  /* The article links share the heading's line, which wins back the height the group outlines need */
+  @media (min-width:620px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
   #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
   .wrap{position:relative;}
   .source{text-wrap:balance;}
@@ -56,16 +64,18 @@
 <section class="block" aria-labelledby="t">
   <div class="block-head">
     <h2 class="block-title" id="t">The Signal Path</h2>
-    <p class="block-hint">Choose a stage to see what it does.</p>
   </div>
   <div class="stage-frame"><div class="stage" id="stage"></div></div>
-  <div class="controls">
+  <p class="block-guide">Choose each stage in turn, and watch what it does to the wave.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend><div class="run">
     <button class="btn" id="play" type="button">Pause</button>
     <div class="key" aria-hidden="true">
       <span><svg viewBox="0 0 30 20"><path class="wave air" d="M2 10q3.25-14 6.5 0t6.5 0t6.5 0t6.5 0"/></svg>Sound in the Air</span>
       <span><svg viewBox="0 0 30 20"><path class="wave wire" d="M2 10q3.25-14 6.5 0t6.5 0t6.5 0t6.5 0"/></svg>Signal in the Cable</span>
       <span><svg viewBox="0 0 30 20"><path class="before" d="M1 10Q8 -2 15 10Q22 2 29 10Q22 18 15 10Q8 22 1 10Z"/></svg>Before the Stage</span>
     </div>
+    </div></fieldset>
   </div>
   <div class="wrap">
     <div class="readout" id="readout" aria-live="polite"></div>
@@ -184,14 +194,14 @@ function build(){
   const wide=W>=560; cells=[]; segs=[];
   let H, zone, loop, S;               // S is the scale of a drawing
   if(wide){
-    const big=W>900, padL=big?8:4, padR=big?46:32, cw=(W-padL-padR)/5, ca=big?cw:cw+7, cb=(W-padL-padR-ca*2)/3, size=W>900?104:74; S=size/100;
-    const top=40, y1=top+size/2, name=size/2+24, scopeY=size/2+36, scopeH=W>900?62:52;
-    const rowGap=W>900?57:58, y2=y1+scopeY+scopeH+rowGap+size/2;
+    const big=W>1130, padL=big?8:4, padR=big?46:32, cw=(W-padL-padR)/5, ca=big?cw:cw+7, cb=(W-padL-padR-ca*2)/3, size=W>1130?104:74; S=size/100;
+    const top=40, y1=top+size/2, name=size/2+24, scopeY=size/2+36, scopeH=W>1130?50:46;
+    const rowGap=W>1130?57:50, y2=y1+scopeY+scopeH+rowGap+size/2;
     H=Math.round(y2+scopeY+scopeH+18);
     for(let i=0;i<10;i++){ const row=i<5?0:1, col=row?9-i:i, cc=col<2?ca:cb, x=padL+(col<2?ca*(col+.5):ca*2+cb*(col-1.5)), y=row?y2:y1, hw=Math.max(cc-6,i===3?(big?122:120):i===8?128:0), sw=Math.min(cc-18,190);
       cells.push({x,y,size,name:[x,y+name,"middle"],num:[x-(i===8?34*S+6:size/2+(big?4:1)),y-size/2+8,"end"],scope:[x-sw/2,y+scopeY,sw,scopeH],hit:[x-hw/2,y-size/2-10,hw,size/2+scopeY+scopeH+18]}); }
     for(let i=0;i<9;i++){ const a=cells[i], b=cells[i+1], ra=REACH[i][1]*S-1, rb=REACH[i+1][0]*S-1;
-      if(i===4){ const r=16, xr=W-padR+(W>900?16:8); segs.push(chain([line(a.x+ra,y1,xr-r,y1),arc(xr-r,y1+r,r,-Math.PI/2,0),line(xr,y1+r,xr,y2-r),arc(xr-r,y2-r,r,0,Math.PI/2),line(xr-r,y2,b.x+rb,y2)])); }
+      if(i===4){ const r=16, xr=W-padR+(W>1130?16:8); segs.push(chain([line(a.x+ra,y1,xr-r,y1),arc(xr-r,y1+r,r,-Math.PI/2,0),line(xr,y1+r,xr,y2-r),arc(xr-r,y2-r,r,0,Math.PI/2),line(xr-r,y2,b.x+rb,y2)])); }
       else segs.push(i<4 ? line(a.x+ra,y1,b.x-rb,y1) : line(a.x-ra,y2,b.x+rb,y2)); }
     zone={x:padL+ca*2+(big?0:5),y:8,h:H-16}; zone.w=W-8-zone.x;
     // the loop leaves the front of the speaker, runs up between the columns and meets the microphone's grille
@@ -249,7 +259,7 @@ function build(){
 
 /* ---------- Drawing the waves ---------- */
 function draw(){
-  const amp=W>900?20:W>=560?15:12; let D=0;
+  const amp=W>1130?20:W>=560?15:12; let D=0;
   segs.forEach((g,i)=>{ let d=""; const f=OUT[i];
     for(let s=0;s<=g.len;s+=.8){ const [x,y,nx,ny]=g.at(s), k=Math.max(-1.1,Math.min(1.1,f(D+s-clock)[0]))*amp*(g.soft?g.soft(s):1); d+=(d?"L":"M")+(x+nx*k).toFixed(1)+" "+(y+ny*k).toFixed(1); }
     stage.querySelector(`[data-seg="${i}"]`).setAttribute("d",d); D+=g.len+60; });
@@ -267,7 +277,7 @@ playBtn.addEventListener("click",()=>setPlay(!playing));
 
 /* ---------- Readout ---------- */
 function html(o){ const l=o.link&&LINKS[o.link[0]]!=="#"?`<a class="next" href="${LINKS[o.link[0]]}" target="_blank" rel="noopener">${o.link[1]}</a>`:"";
-  return `<h3>${o.name}</h3><p>${o.does}</p><p>${o===INTRO?"":"<strong>One mistake to avoid.</strong> "}${o.avoid}</p>${l}`; }
+  return `<h3>${o.name}</h3><p>${o.does}</p><p>${o===INTRO?"":"<strong>One mistake to avoid.</strong> "}${o.avoid}</p>${l?`<div class="links">${l}</div>`:""}`; }
 let shown=null, wasOpen=-1;
 function select(i){ selected=i; stage.querySelectorAll(".cell").forEach(g=>{ const on=+g.dataset.i===i; g.classList.toggle("is-on",on); g.setAttribute("aria-pressed",on); });
   const o=i<0?INTRO:STAGES[i]; 

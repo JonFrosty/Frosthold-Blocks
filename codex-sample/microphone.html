@@ -10,8 +10,8 @@
 <link rel="stylesheet" href="shared.css">
 <style>
   .stage{height:480px;}
-  @media (min-width:620px){.stage{height:385px;}}
-  @media (min-width:900px){.stage{height:495px;}}
+  @media (min-width:620px){.stage{height:340px;}}
+  @media (min-width:1100px){.stage{height:450px;}}
   .stage canvas{cursor:grab;outline:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
   .stage canvas.is-over{cursor:pointer;}
   .stage canvas.is-drag{cursor:grabbing;}
@@ -28,22 +28,36 @@
   .trace{fill:none;stroke:var(--emerald-lightest);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round;}
   .still{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:var(--s5);color:var(--text-muted);margin:0;}
   .still[hidden]{display:none;}
-  .explode{flex:1 1 240px;min-width:0;}
-  .explode input{flex:1 1 auto;min-width:100px;height:40px;}
+  /* controls. Three groups. The parts come first and take the spare width */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .explode input{flex:1 1 auto;width:0;min-width:0;height:42px;}
   .explode .value{min-width:50px;text-align:right;}
-  /* In Notion's 704 px the slider sits beside the buttons, with its label above, so the block stays under 900 px */
-  @media (min-width:620px) and (max-width:899px){
-    .controls{flex-wrap:nowrap;}
-    .explode{display:grid;grid-template-columns:1fr auto;gap:0;min-height:0;}
-    .explode .value{grid-area:1/2;} .explode input{grid-area:2/1/3/3;width:100%;height:40px;margin:-7px 0 -11px;}
-    .modes{flex:none;flex-wrap:nowrap;}
+  .parts{gap:var(--s1);margin-top:var(--s2);} .parts .btn{flex:1 1 auto;padding:var(--s2);}
+  .modes{gap:var(--s1) var(--s2);} .modes .btn{flex:1 1 auto;}
+  #c-reset{justify-content:space-between;}
+  /* The slider sits beside the part buttons, with its label above, so the group is two lines tall */
+  @media (min-width:620px){
+    .controls{grid-template-columns:1fr auto;} #g-parts{grid-column:1/-1;}
+    .bench{display:grid;grid-template-columns:1fr 410px;gap:var(--s4);} .parts{margin-top:0;}
+    .explode{display:grid;grid-template-columns:1fr auto;grid-template-rows:42px 42px;gap:var(--s1) 0;}
+    .explode .value{grid-area:1/2;} .explode input{grid-area:2/1/3/3;width:100%;}
+    #reset{width:96px;}
   }
-  .parts{margin-top:var(--s3);}
+  @media (min-width:620px) and (max-width:1099px){ #rl{display:none;} }
+  /* From 1 100 px the three groups share one row */
+  @media (min-width:1100px){
+    .controls{grid-template-columns:1fr auto auto;} #g-parts{grid-column:auto;}
+    .modes{flex-direction:column;} #c-reset{display:grid;grid-template-rows:42px 42px;align-items:center;gap:var(--s1);}
+  }
   .parts .btn[aria-pressed=true]{background:var(--gold-light);color:#252027;}
   .btn.is-on{color:var(--surface);}
   @media (prefers-color-scheme: light){.value{color:var(--text);}}
-  .readout a.next{margin-right:var(--s4);}
-  @media (max-width:619px){.parts .btn{padding:var(--s2);flex:1 1 auto;} .modes .btn{flex:1 1 auto;}}
+  .links{display:flex;flex-wrap:wrap;gap:0 var(--s4);}
+  /* The article links share the heading's line, which wins back the height the group outlines need */
+  @media (min-width:620px){
+    .readout{display:grid;grid-template-columns:auto 1fr;align-content:start;column-gap:var(--s4);} .readout p{grid-column:1/-1;}
+    .links{grid-area:1/2;justify-content:flex-end;align-self:baseline;} .readout h3{align-self:baseline;} .links a.next{margin-top:0;}
+  }
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
@@ -51,22 +65,30 @@
 <section class="block" aria-labelledby="title">
   <div class="block-head">
     <h2 class="block-title" id="title">Inside a Dynamic Microphone</h2>
-    <p class="block-hint">Drag to turn it, then pull it apart.</p>
   </div>
   <div class="stage-frame"><div class="stage" id="stage">
     <canvas id="view" tabindex="0" role="img" aria-label="A handheld dynamic microphone in 3D. The arrow keys turn it, plus and minus zoom."></canvas>
     <div class="over" id="over" aria-hidden="true"><svg id="ink"></svg></div>
     <p class="still" id="still">Loading the 3D model.</p>
   </div></div>
-  <div class="controls">
-    <div class="control explode"><label for="explode">Explode</label><input id="explode" type="range" min="0" max="100" value="0" step="1"><span class="value" id="explodeValue">0%</span></div>
-    <div class="btn-row modes">
-      <button class="btn" id="signal" type="button">Show How It Makes Signal</button>
-      <button class="btn" id="pattern" type="button" aria-pressed="false">Pickup Pattern</button>
-      <button class="btn" id="reset" type="button">Reset</button>
-    </div>
+  <p class="block-guide">Turn the microphone, pull it apart, and watch how sound becomes a signal.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group" id="g-parts"><legend class="control-group-title">The Parts</legend>
+      <div class="bench">
+        <div class="control explode"><label for="explode">Explode</label><input id="explode" type="range" min="0" max="100" value="0" step="1"><span class="value" id="explodeValue">0%</span></div>
+        <div class="btn-row parts" id="parts" role="group" aria-label="Parts, from front to back"></div>
+      </div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Sound</legend>
+      <div class="btn-row modes">
+        <button class="btn" id="signal" type="button">Show How It Makes Signal</button>
+        <button class="btn" id="pattern" type="button" aria-pressed="false">Pickup Pattern</button>
+      </div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <div class="control" id="c-reset"><span class="label" id="rl">Start Again</span><button class="btn" id="reset" type="button">Reset</button></div>
+    </fieldset>
   </div>
-  <div class="btn-row parts" id="parts" role="group" aria-label="Parts, from front to back"></div>
   <div class="readout" id="readout" aria-live="polite"></div>
   <p class="source">Sources. Shure, Audio-Technica and Church Live Sound Mixing. Not to scale.</p>
 </section>
@@ -109,7 +131,8 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 /* ---------- words under the drawing ---------- */
 function words(key){
   const [h,p,links=[]]=TEXT[key];
-  return `<h3>${h}</h3><p>${p}</p>`+links.filter(k=>LINKS[k]&&LINKS[k]!=="#").map(k=>`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${LINK_TEXT[k]}</a>`).join("");
+  const l=links.filter(k=>LINKS[k]&&LINKS[k]!=="#").map(k=>`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${LINK_TEXT[k]}</a>`).join("");
+  return `<h3>${h}</h3><p>${p}</p>`+(l?`<div class="links">${l}</div>`:"");
 }
 let said="";
 function say(key){ if(key!==said){ said=key; readout.innerHTML=words(key); } }

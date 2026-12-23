@@ -152,3 +152,42 @@ All sources are files of the Live Sound Mixing skill (church-live-sound-mixing/r
 | Lower the cymbals in the module first | 03-eq-frequency-map.md | lower them in the module first |
 
 A single figure (snap, beater) counts as under the line within one sixth of an octave either side. That width is a drawing choice. The tone is a sine at a gain of 0.05 for one second, off below 40 Hz and above 12 kHz.
+
+## gain.html
+
+All sources are files of the Live Sound Mixing skill (church-live-sound-mixing/references). File 11 (disputed numbers) was checked. It says to follow Allen & Heath for the meter target on this desk.
+
+| Claim | Source | Quote |
+|---|---|---|
+| Gain lifts the weak microphone signal | 01-signal-flow-gain.md, Mic, Instrument & Line Level | Its job is to lift a weak mic-level signal up to the working level inside the desk. |
+| Aim for an average around 0, where the green meets the yellow | 01-signal-flow-gain.md, Preamp Gain Setting | Turn the gain up until the meter averages around 0, where the green meets the yellow. |
+| Follow the average and not the peak | 11-disputed-numbers-source-errors.md, Meter target for gain | Follow Allen & Heath for this desk |
+| The coloured meter runs from −40 to +10, and the desk clips at +18 | 01-signal-flow-gain.md, The SQ Meter | The coloured meter shows −40 to +10 dB. The digital limit, 0 dBFS, is +18 on this scale, above the top of the coloured meter. |
+| The red Pk light comes on 3 dB below the ceiling. +15 on the meter scale is worked out from this | 01-signal-flow-gain.md, The SQ Meter | comes on at **-3 dBFS**, 3 dB below full scale. It is a near-clip warning, not a target. |
+| The meter is read straight after the preamp | 01-signal-flow-gain.md, Inside the SQ6+ Channel | When setting gain, read it **post preamp**. |
+| Above the ceiling the wave is cut flat and sounds harsh | 01-signal-flow-gain.md, What Sound Is (Just Enough) | Anything louder is clipped (chopped off) and sounds harsh. |
+| Nothing after the gain can mend it | 01-signal-flow-gain.md, The ENLS Signal Path | Clipping at the preamp, for example, cannot be undone by any fader or EQ after it. |
+| Too low means hiss and a high fader. Too high means the Pk light and a low fader | 01-signal-flow-gain.md, Preamp Gain Setting | Too low means hiss, faders pushed far above 0 to get any level, and a meter that barely moves. |
+| When the gain is right the fader sits near 0 | 01-signal-flow-gain.md, Preamp Gain Setting | When gain is right, most faders end up near 0. |
+| Set the gain on the loudest part, because people get louder | 01-signal-flow-gain.md, Preamp Gain Setting | People get louder in the service than in sound check. |
+| If the Pk light comes on, turn down a few dB, then use the fader | 01-signal-flow-gain.md, Preamp Gain Setting | If it lights, turn the gain down a few dB. Then bring the fader up to mix. |
+
+The voice is made up. Its chorus averages 0 with 40 dB of gain, its peaks stand 10 dB above its average, and its verse is 12 dB quieter. Every average, peak and fader reading is worked out from those figures. The fader is set to keep the chorus equally loud in the room, and it is drawn with 10 dB of travel above 0, which the files do not state. The bands for "a little low" and "about right" (3 dB either side of 0) are a choice made for the drawing. The hiss is drawn far larger than life. The microphone wave is magnified. The heights of the other two waves are true to scale within each panel.
+
+## decibel.html
+
+All sources are files of the Live Sound Mixing skill (church-live-sound-mixing/references). File 11 (disputed numbers) was read for every number. One dot is the power at 0 dB, the level the example starts from. The dots are worked out as 10 to the power of the decibels divided by 10, so the stairs run from 1 dot at 0 dB to 100 dots at +20 dB. A share of a dot is drawn as a slice, and an amount within 0.13 of a whole dot is drawn as a whole dot.
+
+| Claim | Source | Quote |
+|---|---|---|
+| Equal decibel steps are the same size to the ear. The stairs are even for this reason | 01-signal-flow-gain.md, What Sound Is (Just Enough) | It is used because hearing works in ratios, so 1 to 2 sounds like the same step as 4 to 8. |
+| 1 dB is about the smallest change you can hear (Just Heard) | 01-signal-flow-gain.md, What Sound Is (Just Enough) | About the smallest change you can hear |
+| 3 dB is noticeable, 6 dB clearly noticeable, 10 dB roughly twice as loud | 13-training-volunteers-glossary.md, Sound & Mixing Words | About 1 dB is a just-audible change, 3 dB noticeable, 6 dB clearly noticeable, 10 dB roughly twice as loud |
+| 3 dB is about double the power, and it is not twice as loud | 01-signal-flow-gain.md, What Sound Is (Just Enough) | Two different sources at the same level add up to about 3 dB louder, not twice as loud. |
+| 6 dB is about 4 times the power | 11-disputed-numbers-source-errors.md, Behind the Mixer | Sound level drops about 6 dB per doubling of distance, which is a quarter of the intensity. |
+| 1 dB is about a quarter more power, and 10 dB is 10 times the power | Worked out from the same rule, not quoted. It agrees with file 11, where a sound 10 dB lower adds about a tenth to the power | 90 dB plus 80 dB is about 90.4 dB |
+| The number of dots each step adds, such as about 1 at the foot and about 50 at the top for 3 dB | Worked out, not quoted. The source line in the block says so | |
+| Half as loud is about 10 dB down, and not 3 dB | 01-signal-flow-gain.md, What Sound Is (Just Enough) | So "make it half as loud" means about 10 dB, not 3 dB. |
+| 1 dB is also about the least you hear on a boost or cut of the equaliser | 03-eq-frequency-map.md, The Controls | About 1 dB is the smallest change most people hear |
+| If a microphone starts to ring, pull it back by about 3 dB first. The skill marks the 3 dB as a starting point to test on our desk | 02-microphones-feedback.md, When Feedback Happens (Turn It Down, Move It, EQ It) | Pull back the offending channel a small amount (start with about 3 dB |
+| Halving the distance from the mouth to the microphone gives about 6 dB | 02-microphones-feedback.md, Handheld Vocal Distance Setting | Halving the distance from mouth to mic gives about 6 dB more voice at the mic |
