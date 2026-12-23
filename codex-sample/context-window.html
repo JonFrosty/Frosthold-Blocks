@@ -133,7 +133,7 @@ function reset(){ S={units:[unit("rules")],gone:[],turns:[],total:0}; begin("sta
 /* ---------- Layout ---------- */
 function build(){
   W=stage.clientWidth; const wide=W>=460, m=wide?16:12, ax=m+68; let H,V,C;
-  if(wide){ const h=W>=900?290:222, vw=W>=900?230:172; V={x:ax,y:38,w:vw,h}; C={x:ax+vw+26,y:38,w:W-m-ax-vw-26,h}; H=V.y+h+34; }
+  if(wide){ const h=W>=940?290:222, vw=W>=940?230:172; V={x:ax,y:38,w:vw,h}; C={x:ax+vw+26,y:38,w:W-m-ax-vw-26,h}; H=V.y+h+34; }
   else { const h=196; V={x:ax,y:38,w:W-m-ax,h}; C={x:ax,y:V.y+h+90,w:W-m-ax,h}; H=C.y+h+34; }
   G={V,C,wide,ax,m,H};
   const Y=(p,v)=>p.y+p.h*(1-v/FULL); G.Y=Y;

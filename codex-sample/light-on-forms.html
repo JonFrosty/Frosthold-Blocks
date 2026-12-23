@@ -93,7 +93,7 @@ let W=0,H=0,C={},buf={},PAL={};
 const sun=(az=S.az,el=S.el)=>[Math.cos(el*RAD)*Math.sin(az*RAD),Math.sin(el*RAD),Math.cos(el*RAD)*Math.cos(az*RAD)];
 
 function layout(){
-  const wide=W>=460; H=wide?Math.round(clamp(W*.665,390,W>=900?462:404)):350;
+  const wide=W>=460; H=wide?Math.round(clamp(W*.665,390,W>=980?462:404)):350;
   const e=(wide?24:27)*RAD, dist=15, AWAY=[1e4,0,1e4];
   C={wide,dist,V:[0,Math.sin(e),Math.cos(e)],U:[0,Math.cos(e),-Math.sin(e)],rot:-50*RAD,T:[0,.62,0],cx:W/2,cy:H*(wide?.55:.56)};
   if(wide){ C.k=Math.min(W/7.2,H/4.76); C.ball=[1.9,R,.1]; C.box=[-1.8,0,-.05]; C.orbit=2.95; }

@@ -115,7 +115,7 @@ let W=0, G, el={}, D=target(), raf=0;                         // D is what is dr
 
 /* ---------- Layout ---------- */
 function build(){
-  W=stage.clientWidth; const wide=W>=520, big=W>=900, m=wide?26:16, y=wide?68:72, row=big?9:wide?7.5:8, h=ROWS*row, pad=wide?6:0;
+  W=stage.clientWidth; const wide=W>=520, big=W>=940, m=wide?26:16, y=wide?68:72, row=big?9:wide?7.5:8, h=ROWS*row, pad=wide?6:0;
   const cell=big?10:wide?8.5:5.4, cw=COLS*cell+2*pad, mw=big?110:wide?84:42, axis=wide?70:50, foot=y+h, H=foot+(wide?35:60);
   const gap=(W-m-(wide?14:3)-2*cw-mw-axis)/2, A={x:m,w:cw}, B={x:m+cw+gap,w:cw}, M={x:m+2*cw+2*gap,w:mw};
   const r=Math.min(cell,row)*.4;

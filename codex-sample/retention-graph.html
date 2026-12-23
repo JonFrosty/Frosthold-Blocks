@@ -137,8 +137,8 @@ const clock=t=>Math.floor(t/60)+":"+String(Math.round(t%60)).padStart(2,"0");
 
 /* ---------- Layout ---------- */
 function build(){
-  W=stage.clientWidth; const wide=W>=520, big=W>=900, m=wide?16:12;
-  const P={x:m+46,y:wide?68:122,h:big?230:wide?162:170}; P.w=W-m-P.x;
+  W=stage.clientWidth; const wide=W>=520, big=W>=940, m=wide?16:12;
+  const P={x:m+46,y:wide?68:122,h:big?230:wide?(W<600?152:162):170}; P.w=W-m-P.x;
   const V={y:P.y+P.h+62,h:40}, H=V.y+V.h+32;
   const X=t=>P.x+t/LEN*P.w, Y=v=>P.y+8+(1-v)*(P.h-8);
   G={P,V,X,Y,wide,m};

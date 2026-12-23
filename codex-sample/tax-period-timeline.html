@@ -104,10 +104,10 @@ let W=0, X, PX=1, drag=null;
 
 /* ---------- Drawing ---------- */
 function draw(){
-  W=stage.clientWidth; const wide=W>=520, m=wide?16:14, big=W>=900, D=dates();
+  W=stage.clientWidth; const wide=W>=520, m=wide?16:14, big=W>=990, D=dates();
   PX=(W-2*m)/(B-A); X=t=>m+(t-A)*PX;
   const day=t=>1/days(t), f=v=>v.toFixed(1), xe=X(D.end), xs=X(D.start), x1=X(D.one);
-  const bh=big?32:28, yA=wide?82:100, yT=yA+bh+8, rows0=yT+bh+(wide?22:20), area=wide?(big?264:232):268, H=rows0+area+(wide?4:0);
+  const bh=big?32:28, yA=wide?82:100, yT=yA+bh+8, rows0=yT+bh+(wide?22:20), area=wide?(big?264:W<604?220:232):268, H=rows0+area+(wide?4:0);
   let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A timeline from August 2028 to December 2031. It shows the accounts, the tax periods inside them, and how long after each one the tax, the accounts and the return are due.">`;
   // the calendar
   s+=`<rect class="year" x="${m}" y="12" width="${W-2*m}" height="28" rx="6"/>`;

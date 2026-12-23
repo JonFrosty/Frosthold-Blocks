@@ -134,7 +134,7 @@ let W=0, G, el={}, raf=0, D=curve(S.did,S.d);
 /* ---------- Layout ---------- */
 function build(){
   if(stage.clientWidth<120) return;                     // not laid out yet, and the observer calls again
-  W=stage.clientWidth; const wide=W>=520, big=W>=900, m=wide?16:12;
+  W=stage.clientWidth; const wide=W>=520, big=W>=940, m=wide?16:12;
   const P={x:m+(wide?46:44),y:wide?52:86,h:big?240:wide?190:180}; P.w=W-m-(wide?78:20)-P.x;
   const rail=P.y+P.h+62, H=rail+40, base=P.y+P.h;
   const X=t=>P.x+t/LEN*P.w, Y=v=>base-v*(P.h-12);

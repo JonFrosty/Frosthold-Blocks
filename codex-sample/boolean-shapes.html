@@ -162,7 +162,7 @@ const Name={circle:"Circle",square:"Square"};
 
 /* ---------- Layout ---------- */
 function build(){
-  W=stage.clientWidth; const wide=W>=460, big=W>=900, m=14, k=big?1.5:1, ph=2*PH*k, lh=28, lp=lh*3, la=wide?lp:lh*2;
+  W=stage.clientWidth; const wide=W>=460, big=W>=940, m=14, k=big?1.5:1, ph=2*PH*k, lh=28, lp=lh*3, la=wide?lp:lh*2;
   const w=wide?(W-3*m)/2:W-2*m, y1=36, y2=y1+ph+36, x2=wide?m+w+m:m, y3=wide?y1:y2+la+46, y4=y3+ph+36, H=y4+lp+m;
   G={k,w,hw:w/2/k,lh,A:{x:m,y:y1},LA:{x:m,y:y2},B:{x:x2,y:y3},LB:{x:x2,y:y4},ph};
   const box=(p,h)=>`<rect class="panel" x="${p.x}" y="${p.y}" width="${w}" height="${h}" rx="8"/>`, head=(p,t,id="")=>`<text class="head"${id&&` id="${id}"`} x="${p.x}" y="${p.y-10}">${t}</text>`;
