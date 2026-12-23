@@ -112,35 +112,41 @@ let W=0, G, el={}, raf=0;
 /* ---------- Layout ---------- */
 function build(){
   if(stage.clientWidth<200) return;                   // not laid out yet. The observer below calls again
-  W=stage.clientWidth; const wide=W>=460, m=wide?16:10, w=W-2*m, R=W-m, rows=wide?5:10, pad=wide?9:8, gap=wide?10:6;
-  const fc=OWN/rows, cols=fc+MAX/rows, tail=wide?24:22;                        // room for the handle past the last column
-  const cell=(w-2*pad-gap-tail)/(cols+.8), P={x:m,y:wide?38:60,w,h:rows*cell+2*pad}, side=cell*.8;
-  const X0=P.x+pad+fc*cell+gap, tx=i=>i<OWN?P.x+pad+Math.floor(i/rows)*cell:X0+Math.floor((i-OWN)/rows)*cell, ty=i=>P.y+pad+(i%rows)*cell;
-  const B={y:P.y+P.h+(wide?40:46),h:wide?30:30}, ly=B.y+B.h+26, T={y:ly+(wide?35:40),row:wide?24:50};
-  const cI=wide?R-34:R-30, cF=wide?cI-86:cI-76, H=T.y+12+T.row*POWERS.length+(wide?10:6);
+  // Three layouts, so the block stays under the 930 px Notion allows at any width. The table sits under the shares
+  // on a narrow stage. From SIDE it stands beside them, ten rows of shares deep, and from LONG the shares go back to five rows.
+  W=stage.clientWidth; const SIDE=730, LONG=1080, beside=W>=SIDE, long=W>=LONG, m=W>=460?16:10, R=W-m, split=beside?(long?50:40):0;
+  const w=!beside?W-2*m:long?Math.round(Math.min((W-2*m-split)*.58,W-2*m-split-470)):Math.min(390,Math.round((W-2*m-split)*.47)), E=m+w;    // E is the right edge of the shares and the bar
+  const wide=beside?long:W>=460, rows=wide?5:10, pad=wide?9:8, gap=wide?10:6;
+  const fc=OWN/rows, cols=fc+MAX/rows, tail=wide?24:22, ease=wide&&!beside?clamp((W-624)/(SIDE-624),0,1):0;       // tail is room for the handle past the last column
+  const cell=(w-2*pad-gap-tail)/(cols+.8), rise=Math.min(cell,!beside&&wide?20.2+1.6*ease:beside&&!long?22:cell), side=rise*.8;    // cell is the step across, rise the step down
+  const P={x:m,y:wide?38:60,w,h:rows*rise+2*pad};
+  const X0=P.x+pad+fc*cell+gap, tx=i=>(i<OWN?P.x+pad+Math.floor(i/rows)*cell:X0+Math.floor((i-OWN)/rows)*cell)+(cell-side)/2, ty=i=>P.y+pad+(i%rows)*rise+(rise-side)/2;
+  const B={y:P.y+P.h+(wide?40:46),h:30}, ly=B.y+B.h+26;
+  const T=beside?{x:E+split,y:long?28:24,row:(ly+(long?-34:-30))/POWERS.length}:{x:m,y:ly+(wide?35:40),row:wide?24-1.6*ease:50};
+  const cI=W>=460?R-34:R-30, cF=W>=460?cI-86:cI-76, H=beside?ly+16:T.y+12+T.row*POWERS.length+(wide?10:6);
   G={P,B,cell,X0,rows,m,w,R,wide,knobX:n=>X0+(n/rows+.8)*cell+(wide?13:12)};
-  let toks=""; for(let i=0;i<OWN+MAX;i++) toks+=`<rect class="${i<OWN?"f":"i"}" x="${f1(tx(i)+cell*.1)}" y="${f1(ty(i)+cell*.1)}" width="${f1(side)}" height="${f1(side)}" rx="${f1(side*.22)}"/>`;
-  let s=`<svg viewBox="0 0 ${W} ${f1(H)}" width="${W}" height="${f1(H)}" role="img" aria-label="Above, every share in the company as a square. Below, the same shares as slices of 100 per cent. Then a table of what the founder and the investor can each do with their slice.">
+  let toks=""; for(let i=0;i<OWN+MAX;i++) toks+=`<rect class="${i<OWN?"f":"i"}" x="${f1(tx(i))}" y="${f1(ty(i))}" width="${f1(side)}" height="${f1(side)}" rx="${f1(side*.22)}"/>`;
+  let s=`<svg viewBox="0 0 ${W} ${f1(H)}" width="${W}" height="${f1(H)}" role="img" aria-label="Every share in the company as a square. Under them, the same shares as slices of 100 per cent. Then a table of what the founder and the investor can each do with their slice.">
   <clipPath id="cb"><rect x="${m}" y="${B.y}" width="${w}" height="${B.h}" rx="8"/></clipPath>
   <rect class="plot" x="${P.x}" y="${P.y}" width="${P.w}" height="${f1(P.h)}" rx="8"/>`;
   // Shares, counted
-  s+= wide?`<text class="big" x="${m}" y="28">The Founder Has ${OWN} Shares</text><text class="big" id="ic" x="${R}" y="28" text-anchor="end"></text>`
-          :`<text class="head" x="${m}" y="24">Founder</text><text class="big" x="${m}" y="49">${OWN} Shares</text><text class="head" x="${R}" y="24" text-anchor="end">Investor</text><text class="big" id="ic" x="${R}" y="49" text-anchor="end"></text>`;
+  s+= wide?`<text class="big" x="${m}" y="28">The Founder Has ${OWN} Shares</text><text class="big" id="ic" x="${E}" y="28" text-anchor="end"></text>`
+          :`<text class="head" x="${m}" y="24">Founder</text><text class="big" x="${m}" y="49">${OWN} Shares</text><text class="head" x="${E}" y="24" text-anchor="end">Investor</text><text class="big" id="ic" x="${E}" y="49" text-anchor="end"></text>`;
   const free=G.knobX(0)+(wide?24:20);
   s+=`<g class="issue" id="issue"><g id="toks">${toks}</g><g id="hint">${(wide?["Drag to Issue New Shares"]:["Drag to Issue","New Shares"]).map((t,k,a)=>`<text x="${f1(free)}" y="${f1(P.y+P.h/2+5+(k-(a.length-1)/2)*22)}">${t}</text>`).join("")}</g>
   <rect class="area" x="${P.x}" y="${P.y}" width="${P.w}" height="${f1(P.h)}"/><g class="handle" id="knob"><path class="line" d="M0 ${f1(-P.h/2)}V${f1(P.h/2)}"/><circle class="grab" r="22"/><circle class="knob" r="9"/></g></g>`;
   // Shares, as slices of the whole
-  s+=`<text class="big" id="fp" x="${m}" y="${f1(B.y-11)}"></text><text class="big" id="ip" x="${R}" y="${f1(B.y-11)}" text-anchor="end"></text>
+  s+=`<text class="big" id="fp" x="${m}" y="${f1(B.y-11)}"></text><text class="big" id="ip" x="${E}" y="${f1(B.y-11)}" text-anchor="end"></text>
   <g clip-path="url(#cb)"><rect class="i" x="${m}" y="${f1(B.y)}" width="${w}" height="${B.h}"/><rect class="f" id="fb" x="${m}" y="${f1(B.y)}" height="${B.h}"/><rect class="edge" id="edge" y="${f1(B.y)}" width="3" height="${B.h}" fill="var(--page)"/></g>`;
   // The three marks. Each is read from the left for the founder and from the right for the investor
-  for(const v of [25,50,75]){ const x=m+w*v/100, u=wide?"%":"";
+  for(const v of [25,50,75]){ const x=m+w*v/100, u=w>=360?"%":"";
     s+=`<path class="stem" d="M${f1(x)} ${f1(B.y+B.h+5)}V${f1(ly+4)}"/><text x="${f1(x-7)}" y="${f1(ly)}" text-anchor="end">${v}${u}</text><text x="${f1(x+7)}" y="${f1(ly)}">${100-v}${u}</text>`; }
   // Powers
-  s+=`<text class="head" x="${m}" y="${f1(T.y)}">${wide?"What Each Can Do Alone":"Powers"}</text><text class="head" x="${cF}" y="${f1(T.y)}" text-anchor="middle">Founder</text><text class="head" x="${cI}" y="${f1(T.y)}" text-anchor="middle">Investor</text>`;
-  POWERS.forEach((p,k)=>{ const top=T.y+12+k*T.row, mid=wide?top+T.row/2:top+36, base=wide?mid+5:top+19;
-    s+=`<path class="rule" d="M${m} ${f1(top)}H${R}"/>`;
-    s+= wide?`<text x="${m}" y="${f1(base)}">${p.at}</text><text class="head" x="${m+112}" y="${f1(base)}">${p.name}</text>`
-            :`<text class="head" x="${m}" y="${f1(base)}">${p.name}</text><text x="${m}" y="${f1(base+22)}">${p.at}</text>`;
+  s+=`<text class="head" x="${T.x}" y="${f1(T.y)}">${W>=460?"What Each Can Do Alone":"Powers"}</text><text class="head" x="${cF}" y="${f1(T.y)}" text-anchor="middle">Founder</text><text class="head" x="${cI}" y="${f1(T.y)}" text-anchor="middle">Investor</text>`;
+  POWERS.forEach((p,k)=>{ const top=T.y+12+k*T.row, mid=wide||beside?top+T.row/2:top+36, base=wide?mid+5:beside?mid-6:top+19;
+    s+=`<path class="rule" d="M${T.x} ${f1(top)}H${R}"/>`;
+    s+= wide?`<text x="${T.x}" y="${f1(base)}">${p.at}</text><text class="head" x="${T.x+112}" y="${f1(base)}">${p.name}</text>`
+            :`<text class="head" x="${T.x}" y="${f1(base)}">${p.name}</text><text x="${T.x}" y="${f1(base+22)}">${p.at}</text>`;
     for(const [c,x] of [["lf",cF],["li",cI]]) s+=`<g class="lamp ${c}" transform="translate(${f1(x)} ${f1(mid)})"><circle r="8.5"/><path d="M-3.8 .3l2.7 2.8l4.9 -5.6"/></g>`; });
   stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
   el.t=[...el.toks.children]; el.lf=[...stage.querySelectorAll(".lf")]; el.li=[...stage.querySelectorAll(".li")];

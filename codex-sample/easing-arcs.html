@@ -121,19 +121,20 @@ const f1=v=>(+v).toFixed(1), f2=v=>(+v).toFixed(2);
 /* ---------- Layout ---------- */
 function build(){
   W=stage.clientWidth; if(W<100) return;                // not laid out yet, and the observer calls again
-  const wide=W>=500, big=W>=900, m=wide?16:14, w=W-2*m;
-  const P={x:m,y:wide?m:36,w,h:big?180:wide?126:122}, r=big?9:wide?7:4;
-  const C={x:m,y:P.y+P.h+(wide?33:60),w,h:big?190:wide?134:150}, H=C.y+C.h+30;
+  // Notion gives an embed 930 px at most, so a wide stage does not grow taller. From 1200 px the path and the curve sit side by side.
+  const wide=W>=500, big=W>=940, side=W>=1200, m=wide?16:14, w=side?(W-2*m-30)/2:W-2*m;
+  const P={x:m,y:side?43:wide?m:36,w,h:side?300:big?145:wide?126:122}, r=big?8:wide?7:4;
+  const C=side?{x:m+w+30,y:P.y,w,h:P.h}:{x:m,y:P.y+P.h+(wide?33:60),w,h:big?150:wide?134:150}, H=C.y+C.h+30;
   // The trip. There is room to its left for the pull back and to its right for the overshoot.
-  const chord=(w-2*(wide?26:12))/(1+BEHIND+PAST+.02), sag=big?80:wide?50:36;
-  const A={x:P.x+(w-chord)/2+chord*(BEHIND-PAST)/2, y:P.y+(big?108:wide?76:66)};
+  const chord=(w-2*(wide?26:12))/(1+BEHIND+PAST+.02), sag=side?110:big?60:wide?50:36;
+  const A={x:P.x+(w-chord)/2+chord*(BEHIND-PAST)/2, y:P.y+(side?185:big?87:wide?76:66)};
   // The chart. A narrow ladder on the left repeats the spacing, then the curve.
   const lad=C.x+(wide?46:36), x0=lad+(wide?34:20), x1=C.x+C.w-(wide?22:14), top=C.y+(wide?34:20), low=C.y+C.h-12, unit=(low-top)/(1+BEHIND+PAST);
   G={P,C,r,chord,sag,A,lad,x0,X:f=>x0+f/LAST*(x1-x0),Y:s=>low-(s+BEHIND)*unit,fw:(x1-x0)/LAST,H,wide};
   const {X,Y}=G, box=p=>`<rect class="plot" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/>`;
-  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Above, one dot travels from A to B, with a ghost dot for every drawing. Below, a curve of the distance covered at each frame. Where the curve is flat, the ghost dots are close together.">
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${side?"On the left":"Above"}, one dot travels from A to B, with a ghost dot for every drawing. ${side?"On the right":"Below"}, a curve of the distance covered at each frame. Where the curve is flat, the ghost dots are close together.">
   ${box(P)}${box(C)}`;
-  s+= wide?`<text class="head" x="${P.x+14}" y="${P.y+25}">The Path</text><text class="hi" id="pos" x="${P.x+P.w-14}" y="${P.y+25}" text-anchor="end"></text>`
+  s+= wide&&!side?`<text class="head" x="${P.x+14}" y="${P.y+25}">The Path</text><text class="hi" id="pos" x="${P.x+P.w-14}" y="${P.y+25}" text-anchor="end"></text>`
     :`<text class="head" x="${P.x}" y="${P.y-11}">The Path</text><text class="hi" id="pos" x="${P.x+P.w}" y="${P.y-11}" text-anchor="end"></text>`;
   s+=`<text class="head" x="${C.x}" y="${C.y-(wide?11:35)}">Distance at Each Frame</text><text class="hi" id="gap" x="${wide?C.x+C.w:C.x}" y="${C.y-11}" text-anchor="${wide?"end":"start"}"></text>`;
   // path
