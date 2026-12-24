@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map of the Realm, the Town</title>
+<meta name="claude:search" content="A clickable map of the town of Frosthold for a Notion workspace. Eighteen numbered pins sit on a drawn town map, with a list of the same places beside it, and each opens its Notion page. It shows a lantern-lit night map in dark mode and an inked daytime map in light mode.">
+<!--
+  Map of the Realm, drawn as the town of Frosthold. Test copy of 24 December 2026.
+
+  It keeps the contract of the block it would replace (map-of-the-realm.html), so the embed address would not change.
+  The ids travel only in the embed address, after the # sign, in this form.
+
+    map-of-the-realm-town.html#p=ID1,ID2,...,ID18
+
+  The 18 ids go in the same fixed order as the keep block.
+   1 The Great Hall          7 The Forge                  13 The Sanctum
+   2 The Map Room            8 The Quartermaster's Store  14 The Hearth
+   3 The Council Chamber     9 The Guildhall              15 The Apothecary
+   4 The Watchtower         10 The Scriptorium            16 The Coffers
+   5 The Treasury           11 The Library                17 The Chapel
+   6 The Clockwork Room     12 The Herald's Tower         18 The Gatehouse
+
+  With no # part, the SAMPLE list below is used. It is empty in the copy meant for the public repository.
+  The two pictures are the whole town maps of 24 December 2026, H Lantern Light for dark mode and D Inked Flat for light mode,
+  each 3240 x 3200 in the units the pins are placed in, and saved in the map folder at 1944 x 1920.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ color-scheme: dark light; --page:#191919; --panel:#252027; --text:#F6F1E7; --muted:#B3ABBA; --accent:#B37FD2;
+         --line:#3A333D; --hover:#332D36; --focus:#F6F1E7; --gold:#E7B96A; }
+  @media (prefers-color-scheme: light){ :root{ --page:#FFFFFF; --panel:#F6F1E7; --text:#252027; --muted:#6D6374; --accent:#431A5B;
+         --line:#DDD4C4; --hover:#ECE4D5; --focus:#252027; --gold:#A9741A; } }
+  html,body{margin:0;background:var(--page);}
+  body{font-family:Nunito,system-ui,sans-serif;color:var(--text);padding:8px 10px;}
+  @media (max-width:420px){ body{padding:6px 4px;} .card{padding:10px 8px 10px;} }
+  .card{background:var(--panel);border-radius:15px;padding:12px 14px 14px;max-width:1480px;box-sizing:border-box;}
+  .head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
+  .head h2{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:20px;line-height:26px;margin:0;color:var(--accent);}
+  .head .sample{font-size:13px;color:var(--muted);}
+  .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:10px;}
+  @media (min-width:900px){ .wrap{grid-template-columns:minmax(0,820px) minmax(250px,1fr);gap:20px;align-items:start;} }
+  .map{position:relative;border-radius:10px;overflow:hidden;line-height:0;background:#1B181D;}
+  .map img{display:block;width:100%;height:auto;aspect-ratio:3240/3200;}
+  .map svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;}
+  .pin{cursor:pointer;outline:none;}
+  .pin .stem{stroke:#F6F1E7;stroke-opacity:.85;fill:none;}
+  .pin .dot{stroke:#F6F1E7;}
+  .pin .box{fill:none;stroke:transparent;}
+  .pin text{font-family:Alegreya,Georgia,serif;font-weight:700;fill:#F6F1E7;text-anchor:middle;dominant-baseline:central;pointer-events:none;}
+  .pin.on .box{stroke:#E7B96A;}
+  .pin.on .dot{stroke:#E7B96A;}
+  .pin.on .stem{stroke:#E7B96A;stroke-opacity:1;}
+  .pin:focus-visible .dot{stroke:#E7B96A;}
+  #tip rect{fill:#252027;stroke:#E7B96A;}
+  #tip .n{font-family:Alegreya,Georgia,serif;font-weight:700;fill:#F6F1E7;}
+  #tip .m{font-family:Nunito,system-ui,sans-serif;font-weight:400;fill:#F6F1E7;}
+  .list h3{font-family:Nunito,system-ui,sans-serif;font-weight:700;font-size:16px;line-height:22px;margin:0 0 4px;color:var(--muted);}
+  .list h3:not(:first-child){margin-top:14px;}
+  .list ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px;}
+  .row{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:8px;color:inherit;text-decoration:none;min-height:44px;box-sizing:border-box;}
+  .row .chip{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:Alegreya,Georgia,serif;font-weight:700;font-size:15px;line-height:1;color:#F6F1E7;border:2px solid #F6F1E7;box-sizing:border-box;}
+  .row .n{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:17px;line-height:20px;display:block;}
+  .row .m{font-size:14px;line-height:18px;color:var(--muted);display:block;}
+  .row.on,.row:hover{background:var(--hover);}
+  .row.on .chip,.row:hover .chip{border-color:#E7B96A;}
+  .row:hover .n{text-decoration:underline;text-underline-offset:3px;}
+  .row:focus-visible{outline:2px solid var(--focus);outline-offset:1px;}
+</style>
+</head>
+<body>
+<section class="card" aria-label="Map of the Realm">
+  <div class="head"><h2>Map of the Realm</h2><span class="sample" id="note">Every place in Frosthold, where it stands in the town</span></div>
+  <div class="wrap">
+    <div class="map">
+      <picture>
+        <source srcset="map/town-inked-flat.jpg" media="(prefers-color-scheme: light)">
+        <img src="map/town-lantern-light.jpg" alt="The town of Frosthold from above, with its keep on a rock beside the lake" width="1944" height="1920">
+      </picture>
+      <svg id="pins" viewBox="0 0 3240 3200" role="group" aria-label="The eighteen places of Frosthold, as pins on the town map"></svg>
+    </div>
+    <nav class="list" id="list" aria-label="The places of Frosthold"></nav>
+  </div>
+</section>
+<script>
+// Name, plain meaning, the middle of its building, its building's box (left, top, right, bottom) and where its pin sits.
+// All in the units of the 3240 x 3200 town maps. The order is the order of the ids after the # sign.
+const PLACES=[
+ ["The Great Hall","Home",[369,1904],[312,1833,416,1978],[120,1905]],
+ ["The Map Room","Quests & Tasks",[373,1828],[337,1794,407,1873],[120,1770]],
+ ["The Council Chamber","Plan & Strategy",[523,2011],[473,1981,572,2047],[120,2175]],
+ ["The Watchtower","Reports & Reviews",[337,1764],[297,1723,386,1806],[120,1500]],
+ ["The Treasury","Business Money",[373,1828],[337,1794,407,1873],[120,1635]],
+ ["The Clockwork Room","System",[2013,1163],[1965,1112,2059,1211],[2150,1050]],
+ ["The Forge","Products & Design",[2698,2879],[2639,2841,2785,2928],[2698,2740]],
+ ["The Quartermaster's Store","Orders & Operations",[1519,1038],[1440,978,1603,1078],[1519,880]],
+ ["The Guildhall","Docs & SOPs",[1395,1775],[1302,1692,1464,1833],[1290,1930]],
+ ["The Scriptorium","Lore & Stories",[1529,1591],[1455,1535,1594,1628],[1610,1470]],
+ ["The Library","Knowledge Hub",[1347,1589],[1253,1534,1430,1646],[1270,1440]],
+ ["The Herald's Tower","Marketing & Community",[875,1550],[834,1506,915,1592],[875,1400]],
+ ["The Sanctum","Almanac & Habits",[936,1984],[890,1928,969,2027],[850,2130]],
+ ["The Hearth","Home Life",[1483,1698],[1450,1673,1512,1722],[1600,1810]],
+ ["The Apothecary","Health",[1908,1071],[1872,1027,1945,1124],[1870,910]],
+ ["The Coffers","Personal Money",[369,1904],[312,1833,416,1978],[120,2040]],
+ ["The Chapel","Production Ministry",[1646,1302],[1564,1224,1720,1370],[1780,1230]],
+ ["The Gatehouse","Shared With the Investor",[2538,2564],[2481,2522,2590,2597],[2538,2420]]];
+const GROUPS=[["The Work Places",0,12,"#431A5B"],["The Private Places",12,17,"#0F7B53"],["The Gate",17,18,"#1E002F"]];
+const SAMPLE=[/*SAMPLE_IDS*/];
+
+// Page ids arrive in the address after the # sign, set on the embed inside Notion.
+const Q=new URLSearchParams(location.hash.slice(1).replace(/;/g,"&"));
+let raw=(Q.get('p')||'').split(','); if(!raw.some(s=>s.trim()))raw=SAMPLE;
+const IDS=PLACES.map((_,i)=>{const t=(raw[i]||'').trim().replace(/-/g,'');return /^[0-9a-fA-F]{32}$/.test(t)?t.toLowerCase():null;});
+if(IDS.some(Boolean))document.getElementById('note').textContent="Choose a place to open it in Notion";
+const NS=n=>"https://www.notion.so/"+n;
+const fillOf=i=>GROUPS.find(g=>i>=g[1]&&i<g[2])[3];
+const SVG="http://www.w3.org/2000/svg";
+const el=(t,a,p)=>{const e=document.createElementNS(SVG,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;};
+
+// the list beside the map
+const list=document.getElementById('list'); const rows=[];
+GROUPS.forEach(([title,a,b,fill])=>{const h=document.createElement('h3');h.textContent=title;list.appendChild(h);const ol=document.createElement('ol');list.appendChild(ol);
+  for(let i=a;i<b;i++){const li=document.createElement('li');const r=document.createElement(IDS[i]?'a':'div');r.className='row';
+    if(IDS[i]){r.href=NS(IDS[i]);r.target='_blank';r.rel='noopener';r.setAttribute('aria-label',PLACES[i][0]+', '+PLACES[i][1]+'. Opens in a new tab');}
+    const c=document.createElement('span');c.className='chip';c.style.background=fill;c.textContent=i+1;
+    const t=document.createElement('span');const n=document.createElement('span');n.className='n';n.textContent=PLACES[i][0];const m=document.createElement('span');m.className='m';m.textContent=PLACES[i][1];t.append(n,m);
+    r.append(c,t);li.appendChild(r);ol.appendChild(li);rows[i]=r;}});
+
+// the pins. Their size is set in screen dots, so they are redrawn when the map changes width.
+const svg=document.getElementById('pins'); let pins=[],tip,cur=-1;
+function draw(){
+  const wpx=svg.getBoundingClientRect().width||600, u=3240/wpx;                 // u = map units in one screen dot
+  const rpx=wpx<420?7:wpx<620?9:11, r=rpx*u, fs=(rpx<9?9:rpx<11?11:13)*u;
+  svg.textContent='';pins=[];
+  const lines=el('g',{},svg);
+  PLACES.forEach(([n,m,pt,bx,pin],i)=>{
+    const g=el(IDS[i]?'a':'g',{class:'pin',tabindex:IDS[i]?null:'-1','aria-label':n+', '+m+(IDS[i]?'. Opens in a new tab':'')},svg);
+    if(IDS[i]){g.setAttribute('href',NS(IDS[i]));g.setAttribute('target','_blank');g.setAttribute('rel','noopener');g.removeAttribute('tabindex');}
+    el('rect',{class:'box',x:bx[0]-8*u/3,y:bx[1]-8*u/3,width:bx[2]-bx[0]+16*u/3,height:bx[3]-bx[1]+16*u/3,rx:2*u,'stroke-width':2*u},g);
+    el('path',{class:'stem',d:`M${pin[0]} ${pin[1]}L${pt[0]} ${pt[1]}`,'stroke-width':1.4*u},g);
+    el('circle',{class:'dot',cx:pt[0],cy:pt[1],r:2.2*u,fill:fillOf(i),'stroke-width':1*u},g);
+    el('circle',{cx:pin[0],cy:pin[1],r:r+6*u,fill:'transparent'},g);                // a larger area to press
+    el('circle',{class:'dot',cx:pin[0],cy:pin[1],r:r,fill:fillOf(i),'stroke-width':1.6*u},g);
+    const t=el('text',{x:pin[0],y:pin[1],'font-size':fs},g);t.textContent=i+1;
+    ['mouseenter','focus'].forEach(e=>g.addEventListener(e,()=>show(i)));['mouseleave','blur'].forEach(e=>g.addEventListener(e,()=>show(-1)));
+    pins[i]=g;});
+  tip=el('g',{id:'tip','pointer-events':'none',visibility:'hidden'},svg);
+  tip._u=u;tip._r=r; if(cur>=0)show(cur);
+}
+function show(i){
+  cur=i; pins.forEach((p,k)=>p.classList.toggle('on',k===i)); rows.forEach((p,k)=>p.classList.toggle('on',k===i));
+  if(i<0||!tip){if(tip)tip.setAttribute('visibility','hidden');return;}
+  const u=tip._u,r=tip._r,[n,m,,,pin]=PLACES[i]; svg.appendChild(pins[i]); svg.appendChild(tip); tip.textContent='';
+  const box=el('rect',{rx:6*u,'stroke-width':1.2*u},tip);
+  const a=el('text',{class:'n','font-size':16*u},tip);a.textContent=n; const b=el('text',{class:'m','font-size':14*u},tip);b.textContent=m;
+  const w=Math.max(a.getComputedTextLength(),b.getComputedTextLength())+20*u,h=50*u;
+  let x=pin[0]+r+8*u,y=pin[1]-h/2; if(x+w>3240-6*u)x=pin[0]-r-8*u-w; y=Math.max(6*u,Math.min(3200-h-6*u,y));
+  box.setAttribute('x',x);box.setAttribute('y',y);box.setAttribute('width',w);box.setAttribute('height',h);
+  a.setAttribute('x',x+10*u);a.setAttribute('y',y+20*u);b.setAttribute('x',x+10*u);b.setAttribute('y',y+40*u);
+  tip.setAttribute('visibility','visible');
+}
+rows.forEach((r,i)=>{['mouseenter','focus'].forEach(e=>r.addEventListener(e,()=>show(i)));['mouseleave','blur'].forEach(e=>r.addEventListener(e,()=>show(-1)));});
+let lastW=0; function redraw(){const w=svg.getBoundingClientRect().width; if(Math.abs(w-lastW)>1){lastW=w;draw();}}
+draw(); lastW=svg.getBoundingClientRect().width; addEventListener('resize',redraw);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
+</script>
+</body>
+</html>

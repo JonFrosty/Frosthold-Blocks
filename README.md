@@ -9,6 +9,7 @@ Juan approved publishing all four designs on 17 December 2026. Figures and state
 - scorecard.html
 - realm.html
 - map-of-the-realm.html, the drawn map of the Realm. It holds no page ids. Notion passes them after the # sign, in the order given at the top of the file.
+- map-of-the-realm-town.html, the same map drawn as the town of Frosthold, on test since 24 December 2026. It holds no page ids and takes them after the # sign in the same order. Its two pictures are in map/.
 
 ## Icons & Covers
 
