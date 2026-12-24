@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Gap is There Twice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --plate:var(--emerald); --floor:var(--emerald-dark); --fill:var(--emerald-lightest); --peg:var(--accent); --gap:var(--gold-light); --num:var(--gold-light); --bar:var(--border-subtle); }
+  @media (prefers-color-scheme: light){ :root{ --peg:var(--purple-700); --gap:var(--gold); --num:#845B15; } }
+  .block-head{margin-bottom:0;} .block-guide{margin-top:0;}
+  .stage-frame{margin-top:var(--s3);}
+  /* Nothing on the drawing is dragged, so a finger may scroll the page from it */
+  .stage{touch-action:auto;padding:var(--s2) var(--s3) var(--s2);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2) var(--s5);align-items:center;}
+  .stage svg{height:auto;}
+  .side{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .strong{font-weight:700;fill:var(--text);} svg .num{font-weight:700;fill:var(--num);}
+  svg .halo{paint-order:stroke;stroke:var(--page);stroke-width:8px;stroke-linejoin:round;}
+  .plate{fill:var(--plate);} .floor{fill:var(--floor);} .gap{fill:var(--gap);} .peg{fill:var(--peg);} .fill{fill:var(--fill);}
+  .dim{stroke:var(--text);stroke-width:1.5;fill:none;stroke-linecap:round;} .ext{stroke:var(--text-muted);stroke-width:1;stroke-opacity:.6;fill:none;}
+  .drawn{fill:none;stroke:var(--text);stroke-width:2;stroke-dasharray:6 5;}
+  .ring{fill:none;stroke:var(--text);stroke-width:2;} .spot{stroke:var(--gold-lightest);} .ray{stroke:var(--text-muted);stroke-width:1;stroke-opacity:.7;fill:none;}
+  .bar{fill:var(--bar);} .bar.lit{fill:var(--peg);} .mark{stroke:var(--gap);stroke-width:3;stroke-linecap:round;} .tick{stroke:var(--text-muted);stroke-width:1;}
+  /* key to the colours */
+  .key{display:flex;flex-wrap:wrap;justify-content:center;gap:0 var(--s4);font-size:15px;line-height:25px;color:var(--text-muted);}
+  .key span{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;} .key i{width:14px;height:14px;border-radius:3px;}
+  .key .dash{height:0;width:20px;border-radius:0;border-top:2px dashed var(--text);}
+  /* the sum */
+  .sum{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s1) var(--s2);font-variant-numeric:tabular-nums lining-nums;}
+  .sum span{display:inline-flex;gap:var(--s2);} .sum div{text-align:center;min-width:46px;} .sum b{display:block;font-size:22px;line-height:28px;white-space:nowrap;} .sum small{display:block;font-size:15px;line-height:20px;color:var(--text-muted);white-space:nowrap;}
+  .sum .op{min-width:0;color:var(--text-muted);} .sum .g b{color:var(--num);} .sum .p b{color:var(--accent);} .sum .tot{min-width:95px;}
+  @media (max-width:619px){ .sum{gap:var(--s1) 8px;} .sum span{gap:8px;} .sum b{font-size:18px;} .sum .tot{min-width:80px;} }
+  [hidden]{display:none !important;}
+  /* controls. Four groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;} .control .value{min-width:56px;text-align:right;white-space:nowrap;}
+  .control-group .btn{width:100%;white-space:nowrap;}
+  .btn[aria-pressed=true]:focus-visible{outline-offset:3px;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr 1fr auto auto;} }
+  @media (min-width:620px) and (max-width:959px){
+    .control-groups{gap:var(--s2);} .control-group{padding-left:var(--s2);padding-right:var(--s2);} .control-group-title{margin-left:0;}
+    .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;} .control input{grid-area:2/1/3/3;width:100%;margin:-8px 0 -12px;} .control label,.control .value{position:relative;z-index:1;pointer-events:none;white-space:nowrap;}
+    .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  }
+  @media (min-width:1080px){ .stage{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);padding:var(--s3) var(--s4);} .side{gap:var(--s5);} .sum.long span:last-child{flex-basis:100%;justify-content:center;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">The Gap is There Twice</h2>
+  </div>
+  <p class="block-guide">Widen the gap and watch the slot grow by twice as much.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Gap</legend>
+      <div class="control"><label for="gap">Per Side</label><input type="range" id="gap" min="0" max="40" step="1" aria-label="Gap per side"><output class="value" id="gv" for="gap"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Peg</legend>
+      <div class="control"><label for="peg">Width</label><input type="range" id="peg" min="6" max="20" step="1" aria-label="Peg width"><output class="value" id="pv" for="peg"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Hole</legend>
+      <button class="btn" id="round" type="button" aria-pressed="false">Round Upright</button>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="stage-frame"><div class="stage">
+    <div class="main"><div id="pic"></div>
+      <div class="key" aria-hidden="true"><span><i style="background:var(--peg)"></i>Peg</span><span><i style="background:var(--gap)"></i>Gap</span><span><i style="background:var(--plate)"></i>Part Round It</span><span class="r"><i style="background:var(--fill)"></i>Prints Too Small</span><span class="r"><i class="dash"></i>Hole as Drawn</span></div>
+    </div>
+    <div class="side">
+      <div class="sum" id="sum"></div>
+      <div id="scale"></div>
+    </div>
+  </div></div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article Fits &amp; Tolerances. The gaps are starting values, not tested on the printer.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// Every size is kept in hundredths of a mm, so the sums are exact.
+// A round upright hole prints about 0.25 mm too small, so 0.2 to 0.3 mm is added to its width. The picture draws the middle, 0.25.
+const SMALL=25, ADD=[20,30], MAX=40;
+const FITS=[ // name, from, to, row on the scale, what it means
+  ["Pressed In",0,5,0,"Needs a hard push or a clamp."],
+  ["Snug",10,15,1,"Firm thumb, still comes out by hand."],
+  ["Lid",15,20,0,"A starting gap for a lid."],
+  ["Sliding",20,20,1,"Light finger pressure, no wobble."],
+  ["Moving",30,30,0,"Prusa\u2019s figure for parts that move."],
+  ["Drawer",30,40,1,"A starting gap for a drawer."]];
+const START={ g:20, p:10, r:false }, S={...START};
+const $=id=>document.getElementById(id), nb="\u00A0", num=h=>String(+(h/100).toFixed(3)), mm=h=>num(h)+nb+"mm", f=v=>v.toFixed(2);
+const model=()=>{ const fit=S.p*100+2*S.g; return { fit, lo:fit+ADD[0], hi:fit+ADD[1], fits:FITS.filter(x=>S.g>=x[1]&&S.g<=x[2]) }; };
+const sizeOf=m=>S.r?`${num(m.lo)} to ${mm(m.hi)}`:mm(m.fit);
+let grow=0, raf=0, W1=0, W2=0;
+
+/* ---------- The picture. The peg and its slot from above, with both gaps under a magnifier ---------- */
+function picture(){
+  const W=W1=$("pic").clientWidth; if(!W) return;
+  const phone=W<520, two=matchMedia('(min-width:1080px)').matches;
+  const D=phone?Math.min(132,(W-24)/2):Math.min(two?236:170,W*.27), plate=phone?Math.min(210,W-60):Math.min(two?270:188,W*.335), s=plate/25;   // s is px for each mm of the plate
+  const cx=W/2, top=30, cy=top+plate/2, z=D/82.5;                                   // z is px for each hundredth of a mm in the magnifier
+  const lcy=phone?top+plate+48+D/2:cy-14, lx=phone?W/2-D/2-10:D/2+2, H=Math.round(phone?lcy+D/2+48:Math.max(top+plate+33,lcy+D/2+50));
+  const p=S.p*s, slot=p+2*S.g/100*s, drawn=slot+SMALL/100*s*grow, shape=S.r?"hole":"slot", y0=cy-plate/2;
+  let o=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A peg in a ${shape}, seen from above. Two magnifiers show the gap of ${mm(S.g)} on its left and the same gap on its right.">
+  <defs><clipPath id="cl"><circle cx="${f(lx)}" cy="${f(lcy)}" r="${f(D/2)}"/></clipPath><clipPath id="cr"><circle cx="${f(W-lx)}" cy="${f(lcy)}" r="${f(D/2)}"/></clipPath></defs>`;
+  // the whole peg
+  o+=`<rect class="plate" x="${f(cx-plate/2)}" y="${f(y0)}" width="${f(plate)}" height="${f(plate)}" rx="10"/>`;
+  if(S.r) o+=`<circle class="gap" cx="${cx}" cy="${f(cy)}" r="${f(slot/2)}"/><circle class="peg" cx="${cx}" cy="${f(cy)}" r="${f(p/2)}"/>`;
+  else o+=`<rect class="floor" x="${f(cx-slot/2)}" y="${f(y0)}" width="${f(slot)}" height="${f(plate)}"/><rect class="gap" x="${f(cx-slot/2)}" y="${f(cy-p/2)}" width="${f(slot)}" height="${f(p)}"/><rect class="peg" x="${f(cx-p/2)}" y="${f(cy-p/2)}" width="${f(p)}" height="${f(p)}"/>`;
+  // its two sizes
+  const dim=(a,b,y,up)=>`<path class="dim" d="M${f(a)} ${f(y)}H${f(b)}M${f(a+5)} ${f(y-4)}l-5 4l5 4M${f(b-5)} ${f(y-4)}l5 4l-5 4"/>`;
+  o+=`<text class="strong" x="${cx}" y="16" text-anchor="middle">Draw ${sizeOf(model())}</text>`+dim(cx-drawn/2,cx+drawn/2,y0-6);
+  const pegText=`<text class="halo" x="${cx}" y="${f(y0+plate+28)}" text-anchor="middle">Peg ${S.p}${nb}mm</text>`;
+  o+=dim(cx-p/2,cx+p/2,y0+plate+6);
+  // one magnifier for each side. Everything is drawn for the left and turned round for the right
+  const lens=(side)=>{
+    const mx=side<0?lx:W-lx, X=v=>mx+side*(v*z-D*.2576), yT=lcy-D/2-1, h=D+2, edge=cx+side*p/2, R=S.p*50*z;
+    // v is the distance from the side of the peg, in hundredths of a mm
+    const area=(v,c)=>{ // everything nearer the middle than v
+      if(S.r){ const r=R+v*z; return `<circle class="${c}" cx="${f(X(v)-side*r)}" cy="${f(lcy)}" r="${f(r)}"/>`; }
+      const a=X(v), b=mx-side*(D/2+2); return `<rect class="${c}" x="${f(Math.min(a,b))}" y="${f(yT)}" width="${f(Math.abs(a-b))}" height="${f(h)}"/>`; };
+    const src=Math.max(5,.4125*s), dx=mx-edge, dy=lcy-cy, d=Math.hypot(dx,dy), nx=-dy/d, ny=dx/d;
+    const ray=q=>`M${f(edge+nx*src*q)} ${f(cy+ny*src*q)}L${f(mx+nx*D/2*q)} ${f(lcy+ny*D/2*q)}`;
+    let t=`<path class="ray" d="${ray(1)}${ray(-1)}"/><circle class="ring spot" cx="${f(edge)}" cy="${f(cy)}" r="${f(src)}"/>`;
+    t+=`<g clip-path="url(#${side<0?"cl":"cr"})"><rect class="plate" x="${f(mx-D/2)}" y="${f(yT)}" width="${f(D)}" height="${f(h)}"/>`;
+    if(S.r&&grow>0) t+=area(S.g+SMALL/2*grow,"fill")+area(S.g+SMALL/2*grow,"drawn");
+    t+=area(S.g,"gap")+area(0,"peg")+`</g><circle class="ring" cx="${f(mx)}" cy="${f(lcy)}" r="${f(D/2)}"/>`;
+    return t+`<text x="${f(mx)}" y="${f(lcy+D/2+22)}" text-anchor="middle">${side<0?"Left":"Right"} Gap</text><text class="num" x="${f(mx)}" y="${f(lcy+D/2+42)}" text-anchor="middle">${mm(S.g)}</text>`;
+  };
+  $("pic").innerHTML=o+lens(-1)+lens(1)+pegText+"</svg>";
+}
+
+/* ---------- The scale of fits ---------- */
+function scale(){
+  const W=W2=$("scale").clientWidth; if(!W) return;
+  const a=6, k=(W-a-10)/MAX, X=v=>a+v*k, {fits}=model(), sign=fits.length?fits.map(x=>x[0]).join(" or "):"Between Two Fits";
+  let o=`<svg viewBox="0 0 ${W} 128" width="${W}" height="128" role="img" aria-label="The fit for this gap. ${sign}."><text class="strong" x="0" y="15">Which Fit is It</text><text class="num" x="${W}" y="15" text-anchor="end">${sign}</text>`;
+  for(const x of FITS){ const [n,lo,hi,row]=x, one=lo===hi, l=one?X(lo)-5:X(lo), w=one?10:X(hi)-X(lo), lit=fits.includes(x), left=lo===0;
+    o+=`<rect class="bar${lit?" lit":""}" x="${f(l)}" y="${row?68:54}" width="${f(w)}" height="10" rx="4"/><text class="${lit?"strong":""}" x="${f(left?0:l+w/2-(n==="Snug"&&W<400?9:0))}" y="${row?95:46}" text-anchor="${left?"start":"middle"}">${n}</text>`; }
+  for(const v of [0,10,20,30,40]) o+=`<path class="tick" d="M${f(X(v))} 101v5"/><text x="${f(v===0?0:v===40?W:X(v))}" y="122" text-anchor="${v===0?"start":v===40?"end":"middle"}">${v===0?mm(v):num(v)}</text>`;
+  $("scale").innerHTML=o+`<path class="mark" d="M${f(X(S.g))} 52V80"/></svg>`;
+}
+
+/* ---------- Words ---------- */
+function sum(){
+  $("sum").classList.toggle("long",S.r);   // side by side, the answer for a round hole always takes its own line
+  const m=model(), t=(o,c,a,b)=>`<span>${o?`<div class="op"><b>${o}</b></div>`:""}<div class="${c}"><b>${a}</b><small>${b}</small></div></span>`;
+  $("sum").innerHTML=t("","g",num(S.g),"Gap")+t("+","p",S.p,"Peg")+t("+","g",num(S.g),"Gap")+(S.r?t("+","","0.2 to 0.3","Extra"):"")+t("=","tot",S.r?`${num(m.lo)} to ${num(m.hi)}`:mm(m.fit),S.r?"Hole, mm":"Slot");
+}
+function words(){
+  const m=model(), {fits}=m, G=mm(S.g); let a,b;
+  if(!S.g) a=`With no gap, the ${S.r?"hole should come out":"slot is"} exactly as wide as the peg.`;
+  else a=`A gap of ${G} on the left and ${G} on the right adds ${mm(2*S.g)}.`;
+  if(S.r) a+=` A hole drawn at ${mm(m.fit)} would print at about ${mm(m.fit-SMALL)}, so add 0.2 to 0.3${nb}mm more.`;
+  else if(S.g) a+=` Add it only once and the slot is ${mm(m.fit-S.g)}, with just ${mm(S.g/2)} on each side.`;
+  if(fits.length) b=fits.map(x=>`<b>${x[0]}.</b> ${x[4]}`).join(" ");
+  else { const lo=FITS.filter(x=>x[2]<S.g).pop(), hi=FITS.find(x=>x[1]>S.g); b=`<b>Between Two Fits.</b> Wider than ${lo[0]} and narrower than ${hi[0]}.`; }
+  return `<h3>Draw the ${S.r?"Hole":"Slot"} ${sizeOf(m)} Wide</h3><p>${a}</p><p>${b}</p>`;
+}
+function update(){
+  $("gap").value=S.g; $("gv").textContent=mm(S.g); $("gap").setAttribute("aria-valuetext",mm(S.g));
+  $("peg").value=S.p; $("pv").textContent=S.p+nb+"mm"; $("peg").setAttribute("aria-valuetext",S.p+" mm");
+  $("round").setAttribute("aria-pressed",S.r); $("round").classList.toggle("is-on",S.r);
+  document.querySelectorAll(".key .r").forEach(e=>e.hidden=!S.r);
+  sum(); picture(); scale();
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+const readout=$("readout"), ghost=$("ghost");
+// The box is always as tall as its longest text, so it never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const r of [false,true]) for(const p of [6,20]) for(let g=0;g<=MAX;g++){ Object.assign(S,{r,p,g}); ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+// The drawn hole opens out from the printed one in 300 ms, or at once with reduced motion.
+function setRound(on){
+  S.r=on; cancelAnimationFrame(raf); grow=0;
+  if(!on||matchMedia("(prefers-reduced-motion: reduce)").matches){ grow=on?1:0; update(); return; }
+  update(); let t0; const step=t=>{ t0??=t; const q=Math.min(1,(t-t0)/300); grow=1-(1-q)**3; picture(); if(q<1) raf=requestAnimationFrame(step); }; raf=requestAnimationFrame(step);
+}
+$("gap").addEventListener("input",e=>{ S.g=+e.target.value; update(); });
+$("peg").addEventListener("input",e=>{ S.p=+e.target.value; update(); });
+$("round").addEventListener("click",()=>setRound(!S.r));
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); setRound(false); });
+
+new ResizeObserver(()=>{ if($("pic").clientWidth!==W1||$("scale").clientWidth!==W2){ picture(); scale(); hold(); } }).observe(document.querySelector(".stage"));
+update(); hold();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

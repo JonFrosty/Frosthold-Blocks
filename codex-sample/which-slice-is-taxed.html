@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which Slice is Taxed</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --free:var(--emerald); --s20:var(--accent); --s40:var(--purple-700); --s45:var(--gold-light); --on8:var(--page); }
+  @media (prefers-color-scheme: light){ :root{ --hi:#845B15; --free:var(--emerald-lightest); --s20:var(--purple-lightest); --s40:var(--purple-700); --s45:var(--gold); } }
+  /* A finger may scroll the page from the drawing, except on the jar itself. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .b{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi);}
+  svg .pay{font-weight:700;fill:var(--hi);paint-order:stroke;stroke:var(--page);stroke-width:4px;stroke-linejoin:round;}
+  svg .big{font-family:var(--display);font-weight:700;font-size:42px;fill:var(--hi);font-variant-numeric:lining-nums;}
+  .free{fill:var(--free);} .s20{fill:var(--s20);} .s40{fill:var(--s40);} .s45{fill:var(--s45);}
+  .n8{fill:var(--text-muted);} .n2{fill:var(--text-muted);fill-opacity:.4;}
+  svg .in8{font-weight:700;fill:var(--on8);} 
+  .faint{fill-opacity:.35;}
+  .glass{fill:none;stroke:var(--text-muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .glass.off{stroke-opacity:.4;stroke-dasharray:3 5;}
+  .line{stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1;stroke-dasharray:3 4;fill:none;}
+  .rule{stroke:var(--text-muted);stroke-opacity:.35;stroke-width:1;fill:none;}
+  .lost{fill:none;stroke:var(--gold-light);stroke-width:2;stroke-dasharray:5 3;}
+  .level{stroke:var(--hi);stroke-width:3;stroke-linecap:round;}
+  .knob{fill:var(--hi);} .notch{stroke:var(--page);stroke-width:1.5;stroke-linecap:round;}
+  .grip{fill:transparent;cursor:ns-resize;touch-action:none;}
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .value{text-align:right;white-space:nowrap;min-width:76px;}
+  .btn-row .btn{flex:1;min-width:56px;} #reset{width:100%;min-width:90px;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto auto;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p{text-wrap:pretty;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head"><h2 class="block-title" id="t">Which Slice is Taxed</h2></div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Raise the pay past £&nbsp;50&nbsp;270, then past £&nbsp;100&nbsp;000, and watch which slices change.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Pay</legend>
+      <div class="control"><label for="pay">In a Year</label><input type="range" id="pay" min="0" step="1"><output class="value" id="pv" for="pay"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">National Insurance</legend>
+      <div class="btn-row"><button class="btn" id="on" type="button">On</button><button class="btn" id="off" type="button">Off</button></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article Personal Tax. Tax year 2026-27, checked on 12 December 2026. Not for Scotland. The pay is an example and the only income. Education, not tax advice.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The rules for 2026-27, as the article gives them.
+const FREE=12570, HIGH=50270, TAPER=100000, TOP=125140, MAX=150000;
+// The stops of the slider are every £ 500 and the three lines that are not a round number.
+const STOPS=[...new Set([FREE,HIGH,TOP,...Array.from({length:MAX/500+1},(_,i)=>i*500)])].sort((a,b)=>a-b);
+const START={ pay:45000, ni:true }, S={...START};
+
+// Whole pence, so that no sum picks up a rounding error.
+function sums(pay=S.pay, ni=S.ni){
+  const lost=Math.min(FREE,Math.max(0,(pay-TAPER)/2));                // £ 1 of allowance goes for every £ 2 above £ 100 000
+  const free=Math.min(pay,FREE)-lost, m20=Math.max(0,Math.min(pay,HIGH)-FREE), m40=Math.max(0,Math.min(pay,TOP)-HIGH), m45=Math.max(0,pay-TOP);
+  const t20=m20*20, t40=m40*40, tl=lost*40, t45=m45*45, it=t20+t40+tl+t45;
+  const n=ni?m20*8+Math.max(0,pay-HIGH)*2:0;
+  const next=pay<FREE?0:pay<HIGH?20:pay<TAPER?40:pay<TOP?60:45, nn=!ni||pay<FREE?0:pay<HIGH?8:2;
+  return { lost, free, m20, m40, m45, t20, t40, tl, t45, it, n, total:it+n, left:pay*100-it-n, next, nn };
+}
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost"), nb="\u00A0";
+const group=n=>String(n).replace(/\B(?=(\d{3})+$)/g,nb), gbp=n=>`£${nb}${group(Math.round(n))}`;
+const pence=(p,two)=>{ p=Math.round(p); return gbp(Math.floor(p/100))+(two||p%100?"."+String(p%100).padStart(2,"0"):""); };
+let W=0, yOf, valOf, dragging=false;
+
+/* ---------- Drawing ---------- */
+function draw(){
+  W=stage.clientWidth; const f=v=>(+v).toFixed(1), D=sums(), phone=W<520, big=W>=860;
+  const JH=phone?330:big?360:W<700?318:340, top=phone?84:86, bot=top+JH, C=Math.min(W-(phone?12:24),1060), x0=(W-C)/2;
+  const ax=x0+(phone?69:big?84:70), nx=ax+(phone?5:10), nw=phone?24:big?72:W<620?40:44, jx=nx+nw+(phone?5:big?24:10), jw=phone?40:big?(W<1000?160:200):W<620?80:84, je=jx+jw;
+  const H=phone?bot+242:bot+16;
+  yOf=v=>bot-v/MAX*JH; valOf=y=>(bot-y)/JH*MAX;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A jar that fills with a year's pay from the bottom. It is cut into slices, each with its own rate of tax. Beside it stand the tax on each slice, the total, what is left and the rate on the next pound.">`;
+  const T=(x,y,t,c="",a="start")=>`<text class="${c}" x="${f(x)}" y="${f(y)}" text-anchor="${a}">${t}</text>`;
+  const box=(c,x,w,a,b)=>b>a?`<rect class="${c}" x="${f(x)}" y="${f(yOf(b))}" width="${f(w)}" height="${f(yOf(a)-yOf(b))}"/>`:"";
+  // heads
+  const nc=nx+nw/2, jc=jx+jw/2, h1=24, h2=43;
+  s+= big?T(jc,h2,"Income Tax","b","middle"):T(jc,h1,"Income","b","middle")+T(jc,h2,"Tax","b","middle");
+  const nh=S.ni?"b":""; s+= phone?T(nx+nw-6,h1,"National",nh,"end")+T(nx+nw-6,h2,"Insurance",nh,"end"):T(nc,h1,"National",nh,"middle")+T(nc,h2,"Insurance",nh,"middle");
+  // the pay in its slices. The part of the free slice that is lost is taxed at 40% where it stands
+  const P=S.pay, keep=FREE-D.lost;
+  s+=box("free",jx,jw,0,Math.min(P,keep))+(D.lost?box("s40",jx,jw,keep,FREE):"")+box("s20",jx,jw,FREE,Math.min(P,HIGH))+box("s40",jx,jw,HIGH,Math.min(P,TOP))+box("s45",jx,jw,TOP,P);
+  if(S.ni){
+    s+=box("free",nx,nw,0,Math.min(P,FREE))+box("n8",nx,nw,FREE,Math.min(P,HIGH))+box("n2",nx,nw,HIGH,P);
+    if(P>=28000) s+=T(nc,yOf((FREE+Math.min(P,HIGH))/2)+5,"8%","in8","middle");
+    if(P>=64000) s+=T(nc,yOf((HIGH+P)/2)+5,"2%","b","middle");
+  }
+  // the lines between the slices, with the pay at which each one falls
+  for(const v of [FREE,HIGH,TAPER,TOP]) s+=T(ax,yOf(v)+5,gbp(v),"","end")+
+    (v===TAPER?`<path class="line" d="M${f(ax+4)} ${f(yOf(v))}H${f(nx-2)}"/>`:`<path class="line" d="M${f(ax+4)} ${f(yOf(v))}H${f(je)}"/>`);
+  // the glass, open at the top
+  const glass=(x,w,c)=>`<path class="glass ${c}" d="M${f(x-1)} ${top-4}V${bot-3}q0 4 4 4H${f(x+w-3)}q4 0 4 -4V${top-4}"/>`;
+  s+=glass(nx,nw,S.ni?"":"off")+glass(jx,jw,"");
+  if(D.lost>0) s+=`<rect class="lost" x="${f(jx+2)}" y="${f(yOf(FREE)+1)}" width="${f(jw-4)}" height="${f(Math.max(2,yOf(keep)-yOf(FREE)-2))}"/>`;
+  // the key bars and the sum for each slice, level with the slice they belong to
+  const kx=je+(phone?10:14), rx=kx+(phone?8:13), tw=big?230:138, re=phone?x0+C:x0+C-tw-(big?70:26), mx=rx+(re-rx)*(big?.58:.59);
+  const key=(c,a,b,on)=>b>a?`<rect class="${c}${on?"":" faint"}" x="${f(kx)}" y="${f(yOf(b)+1)}" width="4" height="${f(Math.max(1,yOf(a)-yOf(b)-2))}" rx="1"/>`:"";
+  s+=key("free",0,keep,P>0)+key("s40",keep,FREE,1)+key("s20",FREE,HIGH,P>FREE)+key("s40",HIGH,TOP,P>HIGH)+key("s45",TOP,MAX,P>TOP);
+  s+=T(rx,h2,"Rate")+(phone?"":T(mx,h2,"Money","","end"))+T(re,h2,"Tax","","end");
+  // On a phone the tall slices put the tax under the rate, because there is no room beside it
+  const row=(y,rate,money,tax,c,sub,tall)=>{ if(phone&&tall){ s+=T(rx,y-6,rate,money?"b":"")+T(re,y+16,pence(tax),money?"b":"","end")+(sub?T(re,y+38,sub,"","end"):""); return; } s+=T(rx,y+5,rate,c||(money?"b":""))+(phone?"":T(mx,y+5,gbp(money),c||(money?"b":""),"end"))+T(re,y+5,pence(tax),c||(money?"b":""),"end")+(sub?T(rx,y+26,sub):""); };
+  const full=phone?"Full":big?"Full, so its tax stays the same":"Full, so its tax stays";
+  row(yOf((TOP+MAX)/2),"45%",D.m45,D.t45,"","",1);
+  row(yOf((HIGH+TOP)/2),"40%",D.m40,D.t40,"",P>TOP?full:"",1);
+  row(yOf((FREE+HIGH)/2)-10,"20%",D.m20,D.t20,"",P>=HIGH?full:"",1);
+  if(D.lost>0) row(yOf(FREE)+2,"40%",D.lost,D.tl,"hi");
+  row(D.lost>0?bot-6:yOf(FREE/2),"0%",D.free,0);
+  // the pay itself, a gold level with a knob
+  const y=yOf(P), kn=je; 
+  s+=`<path class="level" d="M${f(S.ni?nx:jx)} ${f(y)}H${f(je)}"/>`+T(phone?(nx+je)/2-3:jc-1,y-(phone?11:13),gbp(P),"pay","middle");
+  s+=`<circle class="knob" cx="${f(kn)}" cy="${f(y)}" r="${phone?8:10}"/><path class="notch" d="M${f(kn-4)} ${f(y-2.5)}h8M${f(kn-4)} ${f(y+2.5)}h8"/>`;
+  s+=`<rect class="grip" x="${f(nx)}" y="${top-24}" width="${f(je-nx+12)}" height="${JH+36}"/>`;
+  // the totals
+  const two=(D.it%100||D.n%100)>0, px=phone?x0+4:x0+C-tw, pe=x0+C-(phone?4:0);
+  const list=[["Income Tax",D.it,""],["National Insurance",D.n,""],["Total",D.total,"b"],["Left",D.left,"b"]];
+  const says=[`${D.next}% income tax`,S.ni?`${D.nn}% ${big?"National Insurance":"insurance"}`:big?"No National Insurance":"No insurance"];
+  if(phone){
+    const a=bot+36; s+=T(px,a,"Rate on the Next £ 1".replace("£ ","£"+nb),"b")+`<text class="big" x="${f(px)}" y="${a+46}">${D.next+D.nn}%</text>`+T(pe,a+28,says[0],"","end")+T(pe,a+50,says[1],"","end")+`<path class="rule" d="M${f(px)} ${a+68}H${f(pe)}"/>`;
+    list.forEach((r,i)=>{ const q=a+96+i*30; s+=T(px,q,r[0],r[2])+T(pe,q,pence(r[1],two),"b","end"); });
+  } else {
+    const a=h2; s+=`<path class="rule" d="M${f(px-(big?35:13))} ${a-12}V${bot}"/>`+T(px,a,`The Next £${nb}1`,"b")+`<text class="big" x="${f(px)}" y="${a+48}">${D.next+D.nn}%</text>`+T(px,a+78,says[0])+T(px,a+100,says[1]);
+    if(big) list.forEach((r,i)=>{ const q=a+168+i*42; s+=T(px,q,r[0],r[2])+T(pe,q,pence(r[1],two),"b","end"); if(i===1) s+=`<path class="rule" d="M${f(px)} ${q+16}H${f(pe)}"/>`; });
+    else list.forEach((r,i)=>{ const q=a+146+i*60; s+=T(px,q,r[0],r[2])+T(px,q+23,pence(r[1],two),"b"); });
+  }
+  stage.innerHTML=s+"</svg>";
+}
+function update(){
+  draw();
+  $("pay").value=STOPS.indexOf(S.pay); $("pv").textContent=gbp(S.pay); $("pay").setAttribute("aria-valuetext",gbp(S.pay)+" a year");
+  for(const [id,v] of [["on",true],["off",false]]){ $(id).classList.toggle("is-on",S.ni===v); $(id).setAttribute("aria-pressed",S.ni===v); }
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+function words(){
+  const P=S.pay, D=sums(); let h,p,q;
+  if(P<FREE){
+    h="All of This Pay is Free of Tax";
+    p=`The first ${gbp(FREE)} is normally free of income tax. This is the personal allowance.`;
+    q=S.ni?"National Insurance has not started either.":"The 20% slice has not started yet.";
+  } else if(P===FREE||P===HIGH){
+    h=P===FREE?"The Free Slice is Full":"The 20% Slice is Full";
+    p=`The next £${nb}1 is the first to be taxed at ${P===FREE?20:40}%. The money below the line keeps its own rate.`;
+    q=S.ni?`National Insurance changes at the same line, to ${P===FREE?8:2}%.`:"A new rate starts here, and nothing below it changes.";
+  } else if(P<HIGH){
+    h=`Only the Part Above ${gbp(FREE)} is Taxed`;
+    p=`${gbp(D.m20)} sits in the 20% slice, and the tax on it is ${pence(D.t20)}. The free slice below is still free.`;
+    q=S.ni?`National Insurance takes 8% of the same ${gbp(D.m20)}, which is ${pence(D.n)}.`:"National Insurance is switched off, so this is income tax alone.";
+  } else if(P<=TAPER){
+    h="The Money Below the Line Costs No More";
+    p=`Only the ${gbp(D.m40)} above ${gbp(HIGH)} is taxed at 40%. The 20% slice still costs ${pence(D.t20)}, as it does for anybody else.`;
+    q=P===TAPER?`From here the personal allowance falls by £${nb}1 for every £${nb}2 earned, so the next £${nb}1 costs more.`
+      :S.ni?"National Insurance falls to 2% above the same line.":"National Insurance is switched off, so this is income tax alone.";
+  } else if(P<TOP){
+    h="The Free Slice is Shrinking";
+    p=`Take £${nb}2 more of pay. It is taxed at 40%, and £${nb}1 that used to be free is taxed at 40% as well. That is £${nb}1.20 on £${nb}2, or 60%.`;
+    q=`The gold outline marks the ${gbp(D.lost)} that is no longer free. The 20% slice has not changed.`;
+  } else {
+    h="The Free Slice is Gone";
+    p=`The personal allowance has run out, so the next £${nb}1 falls back from 60% to 45% income tax.`;
+    q=`The gold outline marks the ${gbp(FREE)} that used to be free. The 20% slice still costs ${pence(D.t20)}.`;
+  }
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const ni of [true,false]) for(const pay of [0,FREE,45000,HIGH,99500,TAPER,124500,TOP,MAX]){ S.ni=ni; S.pay=pay; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const nearest=v=>STOPS.reduce((a,b)=>Math.abs(b-v)<Math.abs(a-v)?b:a);
+const move=e=>{ const v=nearest(valOf(e.clientY-stage.getBoundingClientRect().top)); if(v!==S.pay){ S.pay=v; update(); } };
+// The stage keeps the pointer, because the drawing inside it is drawn again at every step.
+stage.addEventListener("pointerdown",e=>{ if(!e.target.closest(".grip")) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); dragging=true; move(e); });
+stage.addEventListener("pointermove",e=>{ if(dragging) move(e); });
+for(const t of ["pointerup","pointercancel","lostpointercapture"]) stage.addEventListener(t,()=>{ dragging=false; });
+stage.addEventListener("touchstart",e=>{ if(e.target.closest(".grip")) e.preventDefault(); },{passive:false});
+$("pay").max=STOPS.length-1;
+$("pay").addEventListener("input",e=>{ S.pay=STOPS[+e.target.value]; update(); });
+$("on").addEventListener("click",()=>{ S.ni=true; update(); });
+$("off").addEventListener("click",()=>{ S.ni=false; update(); });
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1){ draw(); hold(); } }).observe(stage);
+update(); hold();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

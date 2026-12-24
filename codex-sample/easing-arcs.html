@@ -218,7 +218,7 @@ const WAY={
   line:"A straight path looks pushed by a machine, which is right for a signal in a cable."
 };
 function words(){
-  const [h,p]=SAY[S.ease], l=(S.path==="arc"?link("drawing","Read about Drawing"):link("liveSound","Read about Live Sound"))+link("blenderAnimation","Read about Animation in Blender");
+  const [h,p]=SAY[S.ease], l=(S.path==="arc"?link("drawing","Read about Drawing"):link("liveSound","Read about Live Sound"))+link("blenderAnimation","Read about Animation");
   return `<h3>${h.replace("&","&amp;")}</h3><p>${p}</p><p>${WAY[S.path]}</p>${l?`<div class="links">${l}</div>`:""}`;
 }
 // The box is always as tall as its longest text, so the block never changes height.

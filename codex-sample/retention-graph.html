@@ -222,15 +222,15 @@ function words(){
     q="The cause is \u201Cslow\u201D. Show no more than 15 seconds of it, and change only that."; l=link("fdmCalibration","Read about FDM Calibration"); }
   else if(f.what==="shop"){ h="The Shop Line Came Too Early";
     p=`The story stops for the shop, and ${n} in every 100 viewers leave in the gold part.`;
-    q="Say the line once, after the payoff, when the story is complete."; l=link("crowdfunding","Read about Crowdfunding & Publishers"); }
+    q="Say the line once, after the payoff, when the story is complete."; l=link("crowdfunding","Read about Crowdfunding"); }
   else if(f.what==="tiny"){ h="A Peak is Not Always Good News";
     p="People went back to watch this part again, because the text was too small to read.";
-    q="The cause is \u201Cunclear\u201D. Make the program\u2019s text larger before you record."; l=link("fusion","Read about Fusion 360 & Print Design"); }
+    q="The cause is \u201Cunclear\u201D. Make the program\u2019s text larger before you record."; l=link("fusion","Read about Fusion 360"); }
   else { h=S.t<=15?"A Gentle Fall is Normal":"No Large Drop, but a Slower Start";
     p=S.t<=15?"Some viewers always leave, so the line slopes down. No drop here stands out."
       :`${pc(f.intro)} are still watching after 30 seconds. Showing the print at 0:05 would keep ${pc(BEST[30])}.`;
     q="The line is almost flat in the payoff, because people watch that part right through."; l=link("affinity","Read about Affinity"); }
-  l+=link("socialMedia","Read about Social Media & Content");
+  l+=link("socialMedia","Read about Social Media");
   return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
 }
 // The box is always as tall as its longest text, so the block never changes height.

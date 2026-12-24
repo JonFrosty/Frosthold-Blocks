@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Cut That Waits for the Shout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --cut:var(--emerald-light); --good:var(--emerald-lightest); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --cut:var(--emerald); --good:var(--emerald); } .value{color:var(--text);} }
+  /* Nothing in the drawing is dragged, so a finger may scroll the page from it. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);} svg .good{font-weight:700;fill:var(--good);} svg .plain{font-weight:700;fill:var(--text);}
+  .plot{fill:var(--surface);}
+  .grid{stroke:var(--text-muted);stroke-opacity:.18;stroke-width:1;fill:none;}
+  .zero{stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1.5;stroke-dasharray:2 6;stroke-linecap:round;fill:none;}
+  .spot{stroke:var(--hi);stroke-width:2;stroke-dasharray:7 6;fill:none;}
+  .taken{fill:var(--cut);fill-opacity:.6;}
+  .tool{fill:none;stroke:var(--cut);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;}
+  .before{fill:none;stroke:var(--text-muted);stroke-opacity:.75;stroke-width:1.5;stroke-linejoin:round;}
+  .after{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;}
+  .under{fill:var(--accent);fill-opacity:.2;}
+  .limit{stroke:var(--text);stroke-width:2.5;stroke-linecap:round;fill:none;}
+  /* controls. Three groups in one row from 620 px, each two rows tall */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .btns{display:flex;flex-wrap:wrap;gap:var(--s2);} .btns .btn{flex:1 1 auto;white-space:nowrap;}
+  .slide{display:grid;grid-template-columns:1fr auto;align-content:center;height:100%;}
+  .slide label{font-weight:700;line-height:20px;} .slide .value{text-align:right;}
+  .slide input{grid-column:1/-1;width:100%;min-width:0;height:40px;} .slide input:focus-visible{outline-offset:-4px;}
+  .ends{color:var(--text-muted);line-height:20px;} .ends + .ends{text-align:right;}
+  @media (min-width:620px){ .controls{grid-template-columns:auto 1fr auto;} .btns{flex-direction:column;flex-wrap:nowrap;} .btns .btn{flex:none;min-width:130px;} }
+  .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">A Cut That Waits for the Shout</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Go from a quiet word to a shout with each tool, and watch which cut moves.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Tool</legend><div class="btns">
+      <button class="btn" type="button" data-tool="plain">Plain Cut</button>
+      <button class="btn" type="button" data-tool="dynamic">Dynamic Equaliser</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Voice</legend><div class="slide">
+      <label for="loud">Loudness</label><output class="value" id="loudv" for="loud"></output>
+      <input type="range" id="loud" min="0" max="100" step="2">
+      <span class="ends" aria-hidden="true">Quiet</span><span class="ends" aria-hidden="true">Shouted</span>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend><div class="btns">
+      <button class="btn" id="play" type="button">Watch a Line</button>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </div></fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article De-Esser &amp; Dynamic EQ. The voice, the depth of the cut and the loudness where it starts are examples.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+/* The example. Levels are in dB above the foot of the voice drawing, and none of them is shown as a number.
+   The rest of the voice rises evenly with loudness. The harsh spot grows faster once a word gets loud.
+   LIMIT is where the spot becomes too loud. DEPTH is the plain cut, set to tame the full shout exactly. */
+const SPOT=2000, LIMIT=40, DEPTH=16, RISE=14, WIDTH=.12, TOP=62, F0=90, F1=14000;
+const START={ tool:"plain", loud:0 }, S={...START};
+const bell=(f,at,w)=>Math.exp(-(Math.log10(f/at)**2)/(2*w*w));
+const shape=f=>15+27*bell(f,190,.2)+22*bell(f,620,.2)+21*bell(f,2300,.36)-9*bell(f,14000,.25);
+const LIFT=LIMIT-shape(SPOT);                                        // at a full shout the voice without its harshness just meets the limit
+function model(u=S.loud/100,tool=S.tool){
+  const harsh=DEPTH*Math.pow(Math.max(0,(u-.35)/.65),1.3), natural=LIMIT-RISE*(1-u), over=Math.max(0,natural+harsh-LIMIT);
+  const cut=tool==="plain"?DEPTH:over;                               // the whole lesson. One cut is fixed, the other is what is over the limit
+  return { harsh, cut, over, dull:cut-harsh, before:f=>shape(f)+LIFT-RISE*(1-u)+harsh*bell(f,SPOT,WIDTH), gone:f=>cut*bell(f,SPOT,WIDTH) };
+}
+const kind=(m,u=S.loud)=>u>=94?"shouted":m.over>.3?"loud":u<30?"quiet":"medium";
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+const nb="\u00A0", f1=v=>v.toFixed(1), cap=w=>w[0].toUpperCase()+w.slice(1);
+let W=0, G, el={}, run=0;
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=560, big=W>=900, m=wide?16:10, w=W-2*m, k=big?3.6:wide?3.15:3.1;     // k is px for one dB, the same in both drawings
+  const A={y:38,h:Math.round(22*k)}, B={y:A.y+A.h+44,h:Math.round(TOP*k)}, foot=B.y+B.h, H=foot+(wide?68:124);
+  const X=f=>m+Math.log(f/F0)/Math.log(F1/F0)*w, ZA=A.y+Math.round(3*k), Y=d=>foot-d*k, x=X(SPOT);
+  G={X,Y,ZA,k,foot,m,w};
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Two drawings share one scale from low sounds to high. The upper one shows how much the tool cuts near 2 kHz. The lower one shows the voice, with the part that is cut in green.">
+  <clipPath id="ca"><rect x="${m}" y="${A.y}" width="${w}" height="${A.h}" rx="8"/></clipPath><clipPath id="cb"><rect x="${m}" y="${B.y}" width="${w}" height="${B.h}" rx="8"/></clipPath>
+  <rect class="plot" x="${m}" y="${A.y}" width="${w}" height="${A.h}" rx="8"/><rect class="plot" x="${m}" y="${B.y}" width="${w}" height="${B.h}" rx="8"/>
+  <text class="head" x="${m}" y="${A.y-12}">What the Tool Does</text><text id="signA" x="${W-m}" y="${A.y-12}" text-anchor="end"></text>
+  <text class="head" x="${m}" y="${B.y-12}">What You Hear</text><text id="signB" x="${W-m}" y="${B.y-12}" text-anchor="end"></text>`;
+  for(const [f,t] of [[200,"200 Hz"],[SPOT,"2 kHz"],[9000,"9 kHz"]]){ const c=f===SPOT;
+    if(!c) s+=`<path class="grid" d="M${f1(X(f))} ${A.y}v${A.h}M${f1(X(f))} ${B.y}v${B.h}"/>`;
+    s+=`<text${c?' class="head"':""} x="${f1(X(f))}" y="${foot+22}" text-anchor="middle">${t.replace(" ",nb)}</text>`; }
+  s+=`<g clip-path="url(#ca)"><path class="spot" d="M${f1(x)} ${A.y}v${A.h}"/><path class="zero" d="M${m} ${ZA}h${w}"/><path class="taken" id="ta"/><path class="tool" id="tool"/></g>
+  <g clip-path="url(#cb)"><path class="spot" d="M${f1(x)} ${B.y}v${B.h}"/><path class="under" id="under"/><path class="taken" id="tb"/><path class="before" id="before"/><path class="after" id="after"/></g>
+  <path class="limit" d="M${f1(X(SPOT*.58))} ${f1(Y(LIMIT))}H${f1(X(SPOT/.58))}"/>`;
+  // the key, spaced evenly
+  const items=[["voice","Voice",38],["cut","What is Cut",80],["spot","Harsh Spot",76],["limit","Too Loud Above This Line",174]], rows=wide?[items]:[items.slice(0,2),items.slice(2,3),items.slice(3)];
+  rows.forEach((r,j)=>{ const gap=wide?28:10, sw=wide?24:19, full=r.reduce((a,i)=>a+i[2]+sw,0)+gap*(r.length-1); let p=(W-full)/2; const y=foot+52+j*28;
+    for(const [c,t,tw] of r){ const e=wide?16:14;
+      s+=c==="voice"?`<rect x="${f1(p)}" y="${y-12}" width="14" height="14" rx="3" fill="var(--accent)"/>`:c==="cut"?`<rect x="${f1(p)}" y="${y-12}" width="14" height="14" rx="3" fill="var(--cut)"/>`
+        :c==="spot"?`<path d="M${f1(p+7)} ${y-13}v6m0 4v6" stroke="var(--hi)" stroke-width="2.5" fill="none"/>`:`<path class="limit" d="M${f1(p)} ${y-5}h${e}"/>`;
+      s+=`<text x="${f1(p+sw)}" y="${y}">${t}</text>`; p+=tw+sw+gap; } });
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function update(){
+  const {X,Y,ZA,k,foot,m,w}=G, M=model(), n=Math.round(w/2);
+  let tool="",bef="",aft="",back="";
+  for(let i=0;i<=n;i++){ const f=F0*Math.pow(F1/F0,i/n), x=f1(m+w*i/n), g=M.gone(f), b=M.before(f), c=i?"L":"M";
+    tool+=c+x+" "+f1(ZA+g*k); bef+=c+x+" "+f1(Y(b)); const a=x+" "+f1(Y(b-g)); aft+=c+a; back="L"+a+back; }
+  el.tool.setAttribute("d",tool); el.ta.setAttribute("d",tool+"Z"); el.before.setAttribute("d",bef); el.after.setAttribute("d",aft);
+  el.under.setAttribute("d",aft+`V${foot}H${m}Z`); el.tb.setAttribute("d",M.cut?bef+back+"Z":"");
+  const q=kind(M), p=S.tool==="plain", [a,b]=p?["Never Moves",M.dull>8?"Dull":M.dull>2?"A Little Dull":"Tamed"]:[q==="shouted"?"Wide Open":q==="loud"?"Opening":"Closed",q==="shouted"||q==="loud"?"Tamed":"Left Alone"];
+  const sign=(e,t,good)=>{ e.textContent=t; e.setAttribute("class",good?"good":"plain"); };
+  sign(el.signA,a,false); sign(el.signB,b,!/Dull/.test(b));
+  document.querySelectorAll("[data-tool]").forEach(e=>{ const on=e.dataset.tool===S.tool; e.classList.toggle("is-on",on); e.setAttribute("aria-pressed",on); });
+  $("loud").value=S.loud; $("loudv").textContent=cap(q); $("loud").setAttribute("aria-valuetext",cap(q));
+  const h=words(M); if(readout.dataset.w!==h){ readout.dataset.w=h; readout.innerHTML=h; }
+}
+
+/* ---------- Words ---------- */
+function words(M){
+  const q=kind(M); let h,p,r;
+  if(S.tool==="plain"){
+    if(q==="shouted"){ h="The Shout is Tamed"; p="The cut takes the harshness off the shout, as you wanted."; r="Now turn the loudness down. The same cut stays in place for the quiet words."; }
+    else if(q==="loud"){ h=M.dull>8?"The Loud Word Goes Dull":"The Loud Word Goes a Little Dull"; p="The harsh spot is over the line, so it needs a cut. This one takes too much."; r="A plain cut cannot change its depth from word to word."; }
+    else { h=`The ${cap(q)} Word Goes Dull`; p="Nothing here is too loud, but the plain cut takes a piece out anyway."; r="A plain cut is right only when the fault is there in every word."; }
+  } else {
+    if(q==="shouted"){ h="The Shout is Tamed"; p="The cut is wide open, and it stays open only while the shout lasts."; r="Turn the loudness down and it closes again, so the quiet words are left alone."; }
+    else if(q==="loud"){ h="The Cut Opens"; p="The harsh spot has crossed the line. The cut takes off only the part above it."; r="The louder the word gets, the deeper the cut goes."; }
+    else { h=`The ${cap(q)} Word is Left Alone`; p="The harsh spot is under the line, so the cut stays closed and takes nothing."; r="Turn the loudness up until the voice crosses the line."; }
+  }
+  return `<h3>${h}</h3><p>${p}</p><p>${r}</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}, seen=new Set(); let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(S.tool of ["plain","dynamic"]) for(S.loud=0;S.loud<=100;S.loud+=2){ const w=words(model()); if(seen.has(w)) continue; seen.add(w); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function stop(){ run++; $("play").textContent="Watch a Line"; readout.setAttribute("aria-live","polite"); }
+// One line of a song. Two quiet words, a shout and a quiet word, as [seconds, loudness]. It plays once and ends.
+const LINE=[[0,0],[.3,12],[.6,2],[.9,14],[1.3,4],[2.1,100],[3,100],[3.8,6],[4.1,12],[4.5,0]];
+function play(){
+  stop(); const me=run, t0=performance.now(); $("play").textContent="Stop"; readout.setAttribute("aria-live","off");
+  const step=now=>{ if(me!==run) return; const t=Math.max(0,(now-t0)/1000), i=LINE.findIndex(p=>p[0]>t);
+    if(i<0){ S.loud=0; stop(); update(); return; }
+    if(still.matches) S.loud=t>1.5&&t<3.4?100:0;                     // with reduced motion the words change in single steps
+    else if(i>0){ const [a,x]=LINE[i-1],[b,y]=LINE[i],v=(t-a)/(b-a); S.loud=x+(y-x)*(1-Math.cos(Math.PI*v))/2; }
+    update(); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+document.querySelectorAll("[data-tool]").forEach(b=>b.addEventListener("click",()=>{ S.tool=b.dataset.tool; update(); }));
+$("loud").addEventListener("input",e=>{ stop(); S.loud=+e.target.value; update(); });
+$("play").addEventListener("click",()=>{ if($("play").textContent==="Stop"){ stop(); S.loud=2*Math.round(S.loud/2); update(); } else play(); });
+$("reset").addEventListener("click",()=>{ stop(); Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

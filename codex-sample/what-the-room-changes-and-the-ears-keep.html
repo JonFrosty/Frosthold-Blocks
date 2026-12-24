@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the Room Changes & the Ears Keep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --wet:var(--emerald-light); --stop:var(--text); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --wet:var(--emerald); } }
+  /* Nothing is dragged on the drawing, so a finger there may scroll the page. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text);}
+  svg .b{font-weight:700;} svg .m{fill:var(--text-muted);}
+  svg .title{font-family:var(--display);font-weight:500;font-size:22px;fill:var(--accent);}
+  .panel{fill:var(--surface);}
+  .base{stroke:var(--text-muted);stroke-opacity:.45;stroke-width:1;}
+  .bar{transition:y var(--t-mid) var(--ease),height var(--t-mid) var(--ease);}
+  .dry .bar{fill:var(--accent);} .wet .bar{fill:var(--wet);} .bar.harsh{fill:var(--hi) !important;}
+  .was{fill:none;stroke:var(--text);stroke-width:1.5;stroke-dasharray:4 3;}
+  .halo{fill:none;stroke:var(--surface);stroke-width:4;}
+  .wire{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round;transition:opacity var(--t-mid) var(--ease);}
+  .wire.d{stroke:var(--accent);} .wire.w{stroke:var(--wet);}
+  .tip.d{fill:var(--accent);} .tip.w{fill:var(--wet);} .tip{transition:opacity var(--t-mid) var(--ease);}
+  .quiet{opacity:.25;}
+  .dot{fill:var(--text);}
+  .stop circle{fill:var(--page);stroke:var(--stop);stroke-width:2.5;} .stop path{stroke:var(--stop);stroke-width:2.5;stroke-linecap:round;}
+  .stop{visibility:hidden;} .stop.is-on{visibility:visible;}
+  .move{transition:transform var(--t-mid) var(--ease);}
+  /* controls. Two sliders, two switches, then the reset. Side by side from 620 px, stacked on a phone */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .rows{display:grid;gap:var(--s1);}
+  .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;}
+  .control label{white-space:nowrap;}
+  .control label,.control .value{position:relative;z-index:1;pointer-events:none;} .control .value{text-align:right;min-width:0;}
+  .control input{grid-area:2/1/3/3;width:100%;min-width:0;height:40px;margin:-8px 0 -12px;}
+  .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:2px;border-radius:5px;}
+  .switch{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);height:40px;}
+  .switch .label{white-space:nowrap;} .switch .btn{min-width:60px;}
+  .btns{display:flex;} .btns .btn{flex:1;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto auto;} .btns{height:100%;align-items:center;} .btns .btn{flex:none;min-width:90px;} }
+  @media (min-width:1000px){ .controls{grid-template-columns:1.5fr 1fr auto;} }
+  .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">What the Room Changes & the Ears Keep</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Move one control at a time, and watch whether the voice in the ears moves too.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Levels</legend><div class="rows">
+      <div class="control"><label for="gain">Gain</label><output class="value" id="gainv" for="gain"></output><input type="range" id="gain" min="-4" max="4" step="1"></div>
+      <div class="control"><label for="fader">Room Fader</label><output class="value" id="faderv" for="fader"></output><input type="range" id="fader" min="-7" max="3" step="1"></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Switches</legend><div class="rows">
+      <div class="switch"><span class="label" id="cutl">Equaliser Cut</span><button class="btn" id="cut" type="button" role="switch" aria-labelledby="cutl"></button></div>
+      <div class="switch"><span class="label" id="mutel">Mute</span><button class="btn" id="mute" type="button" role="switch" aria-labelledby="mutel"></button></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend><div class="btns">
+      <button class="btn" id="reset" type="button">Reset</button>
+    </div></fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article In-Ear Monitors. Levels are examples, with low notes on the left.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+/* The model. Gain and fader move in example steps from where they start. The order of the path does the rest.
+   Ears, dry voice    = gain                       (it leaves straight after the preamp)
+   Room, dry voice    = gain, filter, cut, fader
+   Reverb, both sides = gain, filter, cut, fader   (it is fed after the room fader)
+   Mute silences all of them. */
+const FIRST={gain:0,fader:0,cut:false,mute:false}, S={...FIRST}, DOWN=-7;
+const STEP=.045, BASE={dry:.64,wet:.48}, HARSH=8;
+const VOICE=[.84,.96,1,.93,.88,.83,.86,.78,1.04,.76,.68,.56], FILTER=[.1,.3,.75,1,1,1,1,1,1,1,1,1], CUT=.42;
+const COLS=[["ears","dry"],["ears","wet"],["room","wet"],["room","dry"]];
+function column(side,kind,s){
+  const early=side==="ears"&&kind==="dry", silent=s.mute||(!early&&s.fader===DOWN);
+  const steps=s.gain+(early?0:s.fader), level=silent?0:BASE[kind]+steps*STEP, cut=!early&&s.cut;
+  return {silent,steps,cut,bars:VOICE.map((v,i)=>level*v*(early?1:FILTER[i])*(cut&&i===HARSH?CUT:1))};
+}
+const tags=c=>c.silent?["Silent"]:[...(c.steps?[c.steps>0?"Higher":"Lower"]:c.cut?[]:["Same"]),...(c.cut?["Cut"]:[])];
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost"), f1=v=>v.toFixed(1);
+let W=0,G,el={};
+
+/* ---------- The stages. Each is drawn in a box from -50 to 50 ---------- */
+const L="var(--purple-lightest)", D="var(--purple-dark)", P7="var(--purple-700)";
+const tile=inner=>`<rect x="-46" y="-46" width="92" height="92" rx="16" fill="var(--purple)" stroke="${P7}" stroke-width="2"/>${inner}`;
+const polar=(r,deg)=>{ const a=(deg-90)*Math.PI/180; return f1(r*Math.cos(a))+" "+f1(r*Math.sin(a)); };
+const ART={
+  Voice:tile(`<path d="M-30 36V34A20 20 0 0 1 -10 14H10A20 20 0 0 1 30 34V36Z" fill="${L}"/><circle cy="-11" r="19" fill="${L}"/><ellipse cy="-3" rx="6" ry="5" fill="${D}"/>`),
+  Preamp:tile([-135,-90,-45,0,45,90,135].map(d=>`<path d="M${polar(32,d)}L${polar(38,d)}" stroke="${L}" stroke-width="3.5" stroke-linecap="round"/>`).join("")+`<circle r="24" fill="${L}"/><g class="move" id="knob"><path d="M0 -6V-19" stroke="${D}" stroke-width="6" stroke-linecap="round"/></g>`),
+  Filter:tile(`<path d="M-34 30H34" stroke="${P7}" stroke-width="3" stroke-linecap="round"/><path d="M-34 30C-22 28 -20 -16 -2 -16H34" fill="none" stroke="${L}" stroke-width="6" stroke-linecap="round"/>`),
+  Equaliser:tile(`<path d="M-34 0H34" stroke="${P7}" stroke-width="3" stroke-linecap="round"/><path id="curve" fill="none" stroke="${L}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`),
+  Fader:tile([-32,-16,0,16,32].map(y=>`<path d="M-30 ${y}H-20M20 ${y}H30" stroke="${P7}" stroke-width="3" stroke-linecap="round"/>`).join("")+`<rect x="-3.5" y="-36" width="7" height="72" rx="3.5" fill="${D}"/><g class="move" id="cap"><rect x="-15" y="-9" width="30" height="18" rx="5" fill="${L}"/><path d="M-9 0H9" stroke="${D}" stroke-width="4" stroke-linecap="round"/></g>`),
+  Reverb:`<rect x="-46" y="-46" width="92" height="92" rx="16" fill="var(--emerald-dark)" stroke="var(--emerald)" stroke-width="2"/>`+[58,44,33,24,16,10].map((h,i)=>`<path d="M${-30+i*12} ${30-h}V30" stroke="var(--emerald-lightest)" stroke-width="6" stroke-linecap="round" opacity="${1-i*.1}"/>`).join("")
+};
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=560, big=W>=1000, m=wide?16:5, gut=wide?16:6, pad=wide?14:5, hole=wide?18:6;
+  const pw=(W-2*m-gut)/2, cw=(pw-2*pad-hole)/2, r=wide?26:18, y1=wide?42:46;
+  const PX=[m,m+pw+gut], X=[PX[0]+pad,PX[0]+pad+cw+hole,PX[1]+pad,PX[1]+pad+cw+hole], cx=X.map(x=>x+cw/2);
+  const at=[.07,.225,.42,.57,.72].map((v,i)=>wide?W*v:[20,61,108,147,187][i]*W/260), tap=wide?W*.325:(at[1]+at[2])/2;
+  const lane=wide?120:114, ry=wide?124:136, bus=ry+r+9, top=wide?186:192, head=top+27, sub=head+23, py=sub+9, ph=big?130:112, foot=py+ph;
+  const tagY=foot+(wide?21:20), ptop=top, pbot=wide?tagY+11:tagY+30, H=pbot+(wide?35:34), mid=W/2, rx=cx[3];
+  G={X,cw,ph,foot,wide,tagY,cx};
+  const w=(id,c,d)=>`<path class="wire ${c}" id="${id}" d="${d}"/>`, tip=(id,c,x)=>`<path class="tip ${c}" id="${id}" d="M${f1(x-6)} ${ptop-9}h12l-6 9z"/>`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="One voice goes through the preamp. Straight after it, one copy leaves for the ears. The rest goes through the filter, the equaliser and the fader to the room. The reverb is fed after the fader and goes to both.">`;
+  // the panels
+  ["In the Ears","In the Room"].forEach((t,i)=>{ s+=`<rect class="panel" x="${f1(PX[i])}" y="${ptop}" width="${f1(pw)}" height="${pbot-ptop}" rx="10"/><text class="title" x="${f1(PX[i]+pw/2)}" y="${head}" text-anchor="middle">${t}</text>`; });
+  // the wires. Purple is the dry voice, green is the reverb
+  s+=w("wv","d",`M${f1(at[0])} ${y1}H${f1(tap)}`)+w("wr","d",`M${f1(tap)} ${y1}H${f1(at[4])}`)
+   +w("we","d",`M${f1(tap)} ${y1}V${lane}H${f1(cx[0])}V${ptop-9}`)
+   +w("wf","d",`M${f1(at[4])} ${y1}H${f1(rx)}V${ry}H${f1(mid)}`)+w("wd","d",`M${f1(rx)} ${ry}V${ptop-9}`)
+   +w("wx","w",`M${f1(mid)} ${ry}V${bus}H${f1(cx[1])}V${ptop-9}`)+w("wy","w",`M${f1(mid)} ${ry}V${bus}H${f1(cx[2])}V${ptop-9}`);
+  s+=tip("te","d",cx[0])+tip("tx","w",cx[1])+tip("ty","w",cx[2])+tip("td","d",rx);
+  s+=`<circle class="dot" cx="${f1(tap)}" cy="${y1}" r="6"/><circle class="dot" cx="${f1(rx)}" cy="${ry}" r="6"/><text x="${f1(tap-10)}" y="${lane-10}" text-anchor="end">Tap Point</text>`;
+  ["Voice","Preamp","Filter","Equaliser","Fader"].forEach((n,i)=>{ const up=!wide&&i%2; s+=`<g transform="translate(${f1(at[i])} ${y1}) scale(${r/46})">${ART[n]}</g><text class="b" x="${f1(at[i])}" y="${up?y1-r-8:y1+r+18}" text-anchor="middle">${n}</text>`; });
+  s+=`<g transform="translate(${f1(mid)} ${ry}) scale(${r/46})">${ART.Reverb}</g><text class="b" x="${f1(mid-r-9)}" y="${ry+5}" text-anchor="end">Reverb</text>`;
+  const stop=(x,y)=>`<g class="stop" transform="translate(${f1(x)} ${y})"><circle r="10"/><path d="M-4 -4L4 4M4 -4L-4 4"/></g>`;
+  s+=stop(cx[0],ptop-32)+stop(rx,y1+42);
+  // the four pictures
+  COLS.forEach(([side,kind],k)=>{ const c=column(side,kind,FIRST), bw=cw/VOICE.length, gap=wide?2:1; let d="";
+    s+=`<text class="b" x="${f1(cx[k])}" y="${sub}" text-anchor="middle">${kind==="dry"?(wide?"Dry Voice":"Dry"):"Reverb"}</text><g class="${kind}">`;
+    c.bars.forEach((h,i)=>{ const x=X[k]+i*bw, y=foot-h*ph; s+=`<rect class="bar${i===HARSH?" harsh":""}" id="b${k}_${i}" x="${f1(x+gap/2)}" width="${f1(bw-gap)}" y="${f1(y)}" height="${f1(h*ph)}"/>`; d+=(i?"V":`M${f1(x)} `)+f1(y)+`H${f1(x+bw)}`; });
+    s+=`</g><path class="halo" d="${d}"/><path class="was" d="${d}"/><path class="base" d="M${f1(X[k])} ${foot+.5}h${f1(cw)}"/><text id="tag${k}" x="${f1(cx[k])}" y="${tagY}" text-anchor="middle"></text>`; });
+  // the key
+  const ky=pbot+23, kw=wide?250:222, k0=mid-kw/2;
+  s+=`<rect x="${f1(k0)}" y="${ky-12}" width="14" height="14" rx="3" fill="var(--hi)"/><text class="m" x="${f1(k0+21)}" y="${ky}">Harsh Note</text><path class="was" d="M${f1(k0+(wide?125:108))} ${ky-5}h20"/><text class="m" x="${f1(k0+(wide?152:134))}" y="${ky}">Starting Level</text>`;
+  stage.innerHTML=(s+"</svg>"); el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+const CURVE=on=>{ let p=""; for(let x=-34;x<=34;x+=2) p+=(p?"L":"M")+x+" "+f1(on?26*Math.exp(-((x-12)**2)/70):0); return p; };
+function update(){
+  COLS.forEach(([side,kind],k)=>{ const c=column(side,kind,S), t=tags(c), e=el["tag"+k];
+    c.bars.forEach((h,i)=>{ const b=el[`b${k}_${i}`], v=h*G.ph; b.setAttribute("y",f1(G.foot-v)); b.setAttribute("height",f1(v)); b.style.y=f1(G.foot-v)+"px"; b.style.height=f1(v)+"px"; });
+    e.setAttribute("class",t[0]==="Same"?"":"b");
+    e.innerHTML=G.wide?t.join(" &amp; "):t.map((v,i)=>`<tspan x="${f1(G.cx[k])}" dy="${i?20:0}">${v}</tspan>`).join(""); });
+  const off=S.fader===DOWN, q=(ids,v)=>ids.forEach(i=>el[i].classList.toggle("quiet",v));
+  q(["we","te"],S.mute); q(["wf","wd","td","wx","tx","wy","ty"],S.mute||off);
+  stage.querySelectorAll(".stop").forEach(e=>e.classList.toggle("is-on",S.mute));
+  el.knob.style.transform=`rotate(${S.gain*30}deg)`; el.cap.style.transform=`translateY(${-S.fader*3.6}px)`; el.curve.setAttribute("d",CURVE(S.cut));
+  const say=v=>v?(v>0?"Up ":"Down ")+Math.abs(v):"Start";
+  const T={gain:say(S.gain),fader:off?"Fully Down":say(S.fader)};
+  for(const k in T){ $(k).value=S[k]; $(k+"v").textContent=T[k]; $(k).setAttribute("aria-valuetext",T[k]); }
+  for(const k of ["cut","mute"]){ $(k).textContent=S[k]?"On":"Off"; $(k).classList.toggle("is-on",S[k]); $(k).setAttribute("aria-checked",S[k]); }
+  const h=words(); if(readout.dataset.w!==h){ readout.dataset.w=h; readout.innerHTML=h; }
+}
+
+/* ---------- Words ---------- */
+function words(){
+  const {gain:g,fader:f,cut,mute}=S, off=f===DOWN, n=!!g+!!f+!!cut; let h,p,q;
+  if(mute){ h="Yes, the Mute Reaches the Ears"; p="On this desk a mute also cuts what goes to the ears, so both sides fall silent."; q="Mute the drum in the middle of a song and the band loses its pulse."; }
+  else if(!n){ h="Before You Touch Anything"; p="The filter has taken low notes out of the room. The dry voice in the ears still has them, because it leaves before the filter."; q="Will the singer hear your next move in their earphones?"; }
+  else if(n===1&&g){ h="Yes, the Ears Hear the Gain"; p=`The gain comes before the tap point, so the voice gets ${g>0?"louder":"quieter"} in the room and in every ear at once.`; q="Set the gain before the band put their earphones in."; }
+  else if(n===1&&cut){ h="No, the Voice in the Ears Keeps the Note"; p="The equaliser comes after the tap point, so the cut never reaches the dry voice in the ears."; q="The reverb is fed after the cut, so the reverb loses the note on both sides."; }
+  else if(n===1){ h=`The Voice in the Ears Holds Still, but Its Reverb ${f>0?"Rises":off?"Is Silent":"Drops"}`;
+    p=`The dry voice leaves before the room fader, so it stays the same in the ears. The reverb is fed after the fader, so it ${f>0?"rises":off?"falls silent":"drops"} on both sides.`;
+    q=f<0?"A singer who says their reverb has gone may be telling you about a fader, not a fault.":"Nobody touched the singer’s mix, yet they notice a change."; }
+  else if(g&&f&&!off&&g+f===0&&!cut){ h="The Room Is Back Where It Was, the Ears Are Not"; p=`They cancel out in the room. The dry voice in the ears follows only the gain, so it stays ${g>0?"louder":"quieter"}.`; q="A fader cannot undo a change of gain for the band."; }
+  else { const late=f&&cut?"The equaliser and the room fader come":f?"The room fader comes":"The equaliser comes";
+    h=g?"The Voice in the Ears Follows Only the Gain":"The Voice in the Ears Holds Still";
+    p=g?`The gain comes before the tap point, so the ears hear a ${g>0?"louder":"quieter"} voice.`:"Nothing before the tap point has moved, so the dry voice stays the same.";
+    q=`${late} after the tap point, so in the ears ${f&&cut?"they change":"it changes"} only the reverb.`; }
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}, seen=new Set(); let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(const gain of [-2,0,2]) for(const fader of [DOWN,-2,0,2]) for(const cut of [false,true]) for(const mute of [false,true]){
+    Object.assign(S,{gain,fader,cut,mute}); const w=words(); if(!seen.has(w)){ seen.add(w); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); } }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+for(const k of ["gain","fader"]) $(k).addEventListener("input",e=>{ S[k]=+e.target.value; update(); });
+for(const k of ["cut","mute"]) $(k).addEventListener("click",()=>{ S[k]=!S[k]; update(); });
+$("reset").addEventListener("click",()=>{ Object.assign(S,FIRST); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

@@ -173,7 +173,7 @@ function words(){
     h="The Tax is Due Before the Return";
     p=`Accounts that end on ${lastDay(D.end)} are due at Companies House by ${lastDay(D.acc)}. The tax is due one day later.`;
     q=`The return can wait until ${lastDay(D.ret)}, yet you need its answer before you pay.`;
-    l=link("directorDuties","Read about Director Duties")+link("quickbooks","Read about QuickBooks")+link("routines","Read about Routines");
+    l=link("directorDuties","Read about Director Duties")+link("quickbooks","Read about QuickBooks")+link("routines","Read about Productivity");
   } else {
     h="One Set of Accounts, Two Tax Periods";
     p=`A tax period can never be longer than 12${nb}months, so the last ${D.extra===1?"month becomes":months(D.extra)+" become"} a second one. The first tax bill is due ${months(D.extra)} before the second.`;

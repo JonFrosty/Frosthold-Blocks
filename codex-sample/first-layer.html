@@ -185,7 +185,7 @@ function words(){
       p+=" One setting cannot repair another."; }
     else { h=`${H}, with ${F}`; p=z>0?"The lines are not pressed enough and there is less plastic in them, so the gaps are wide.":look==="ridges"?"There is little room under the nozzle and more plastic to fit in it, so the ridges are high.":"There is little room under the nozzle and more plastic to fit in it, so the lines vanish."; }
     r=`${move} first, because the height comes before the flow. Then test the flow on its own.`; }
-  const l=link("fusion","Read about Print Design")+link("processes","Read about Processes")+link("animation","Read about Small Tests");
+  const l=link("fusion","3D Printing")+link("processes","Standard Operating Procedures")+link("animation","Read about Small Tests");
   return `<h3>${h}</h3><p>${p}</p><p>${r}</p>${l?`<div class="links">${l}</div>`:""}`;
 }
 // The box is always as tall as its longest text, so the block never changes height.

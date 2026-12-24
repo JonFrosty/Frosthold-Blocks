@@ -257,7 +257,7 @@ function words(){
     h=d<25?"In Front, Among the Legs & Hands":"In Front of the Plate"; a="It hears the slap, the snare and the fingers, but the lows are thin.";
     if(d<25) a+=" The player’s hands do hit a microphone here."; else a+=" The player’s legs and hands are in the way.";
     b=on?"It also hears the singers, the guitars and the loudspeakers.":"Start the band to hear the other cost."; }
-  const T={dynamicMicrophone:"Dynamic Microphone",equaliser:"Equaliser",feedback:"Feedback",liveSoundMixing:"Live Sound Mixing"};
+  const T={dynamicMicrophone:"Dynamic Microphone",equaliser:"Equaliser",feedback:"Feedback",liveSoundMixing:"Mixing a Service"};
   const l=k.map(x=>link(x,T[x])).join("");
   return `<h3>${h.replace("&","&amp;")}</h3><p>${a}</p><p>${b}</p>${l?`<div class="links">${l}</div>`:""}`;
 }

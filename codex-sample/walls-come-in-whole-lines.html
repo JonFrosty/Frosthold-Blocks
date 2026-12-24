@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walls Come in Whole Lines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --go:var(--emerald-light); --on-line:var(--text); --line:var(--purple-700); --line-edge:var(--accent); --fit:var(--emerald); --fit-edge:var(--emerald-lightest); --grip:var(--gold-light); }
+  @media (prefers-color-scheme: light){ :root{ --go:var(--emerald); --on-line:var(--surface); --line-edge:var(--purple); --fit-edge:var(--emerald-dark); --grip:var(--gold); } }
+  /* A finger may scroll the page from the drawing, except on the wall. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums lining-nums;}
+  svg .head{font-weight:700;fill:var(--text);} svg .good{font-weight:700;fill:var(--go);}
+  svg .in{font-weight:700;fill:var(--on-line);} svg .in2{fill:var(--on-line);}
+  .line{fill:var(--line);stroke:var(--line-edge);stroke-width:2;}
+  .fits .line{fill:var(--fit);stroke:var(--fit-edge);}
+  .toowide{fill:none;stroke:var(--line-edge);stroke-width:2;stroke-dasharray:6 5;}
+  .sliver{fill:var(--error);}
+  .face{stroke:var(--text);stroke-width:2;}
+  .dim{stroke:var(--text);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+  .guide{stroke:var(--go);stroke-width:1.5;stroke-dasharray:5 5;}
+  .axis{stroke:var(--text-muted);stroke-width:1.5;} .tick{stroke:var(--go);stroke-width:3;stroke-linecap:round;}
+  .knob{fill:var(--grip);} .knobline{stroke:var(--purple-dark);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none;}
+  #hand{cursor:ew-resize;touch-action:none;} #hand .grab{fill:transparent;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;} .control .value{min-width:62px;text-align:right;}
+  .btn-row{flex-wrap:nowrap;} .btn-row .btn{flex:1;min-width:90px;padding-left:var(--s1);padding-right:var(--s1);font-variant-numeric:tabular-nums;white-space:nowrap;}
+  .btn[aria-disabled=true]{color:var(--text-muted);cursor:default;} .btn[aria-disabled=true]:hover{border-color:transparent;}
+  #reset{min-width:90px;width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto auto;} }
+  /* In Notion's 704 px the name and value sit above the slider, which then has the whole width. It keeps a 40 px touch height */
+  @media (min-width:620px) and (max-width:879px){
+    .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;} .control input{grid-area:2/1/3/3;width:100%;margin:-8px 0 -12px;} .control label,.control .value{position:relative;z-index:1;pointer-events:none;}
+    .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Walls Come in Whole Lines</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Make the wall thicker and thinner, and watch for the sizes that turn it green.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Wall</legend>
+      <div class="control"><label for="thick">Thickness</label><input type="range" id="thick" min="40" max="200" step="5"><output class="value" id="tv" for="thick"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">Next Good Sizes</legend>
+      <div class="btn-row"><button class="btn" id="down" type="button"></button><button class="btn" id="up" type="button"></button></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the 3D Printing article. This is simplified. The lines sit side by side here, without the small overlap a real slicer uses.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// All sizes are whole hundredths of a millimetre, so the sums are exact.
+const LINE=45, MIN=40, MAX=200, STEP=5, MOST=4, START=110;
+let T=START;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const nb="\u00A0", num=v=>(v/100).toFixed(2).replace(/0$/,""), mm=v=>num(v)+nb+"mm";
+const NAME=["No","One","Two","Three","Four","Five"], low=n=>NAME[n].toLowerCase(), lines=n=>n===1?"line":"lines";
+
+/* How many whole lines the wall holds, and what is left over */
+const wall=(t=T)=>{ const n=Math.floor(t/LINE); return { n, left:t-n*LINE, fits:t%LINE===0, first:Math.ceil(n/2) }; };
+const thinner=t=>{ const n=Math.ceil(t/LINE)-1; return n>=1?n*LINE:0; };
+const thicker=t=>{ const n=Math.floor(t/LINE)+1; return n<=MOST?n*LINE:0; };
+
+/* ---------- Layout. The wall and the scale under it share one measure ---------- */
+let W=0, G, el={};
+function build(){
+  W=Math.max(stage.clientWidth,260); const wide=W>=460, m=wide?20:14;
+  const k=Math.min((W-2*m-(wide?24:14))/MAX,4.4), x0=(W-MAX*k)/2-(wide?0:3);
+  const headY=28, sizeY=wide?70:80, noteY=sizeY+36, top=noteY+20, tall=W>=900?230:wide?185:170, bot=top+tall, axis=bot+24, H=axis+60;
+  G={k,x0,top,tall,bot,axis,sizeY,noteY,wide,m};
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A piece of wall seen from above, filled with printed lines 0.45 mm wide. A scale under it marks the sizes that hold whole lines.">
+  <text class="head" x="${m}" y="${headY}">The Wall Seen from Above</text><text id="sign" x="${W-m}" y="${wide?headY:headY+22}" text-anchor="end"></text>
+  <path class="dim" id="size"/><text class="head" id="sizeText" text-anchor="middle" y="${sizeY-9}"></text>`;
+  for(let i=1;i<=MOST;i++){ const x=x0+i*LINE*k; s+=`<path class="guide" data-at="${i*LINE}" data-x="${x}"/>`; }
+  s+=`<g id="wall"></g>
+  <path class="axis" d="M${x0} ${axis}H${x0+MAX*k}M${x0} ${axis-6}v12"/><text x="${x0}" y="${axis+26}" text-anchor="middle">0</text>`;
+  for(let i=1;i<=MOST;i++){ const x=x0+i*LINE*k; s+=`<path class="tick" d="M${x} ${axis-7}v14"/><text class="good" x="${x}" y="${axis+26}" text-anchor="middle">${wide?mm(i*LINE):num(i*LINE)}</text><text x="${x}" y="${axis+47}" text-anchor="middle">${wide||i===1?i+nb+(i===1?"Line":"Lines"):i}</text>`; }
+  s+=`<g id="note"><path class="dim" id="lead"/><text class="head" id="noteText" text-anchor="middle" y="${noteY}"></text></g>
+  <g id="hand"><rect class="grab" x="-24" y="${top}" width="48" height="${axis-top+12}"/><path class="face" d="M0 ${top-6}V${axis}"/><circle class="knob" cy="${axis}" r="12"/><path class="knobline" d="M-3 ${axis-4}l-4 4l4 4M3 ${axis-4}l4 4l-4 4"/></g></svg>`;
+  stage.innerHTML=s; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+const f=v=>v.toFixed(1);
+function update(){
+  const {k,x0,top,tall,sizeY,noteY,wide,m}=G, w=wall(), X=v=>x0+v*k; let s="";
+  const line=(at,i)=>{ const c=X(at+LINE/2), y=top+tall/2;
+    return `<rect class="line" x="${f(X(at)+1)}" y="${top}" width="${f(LINE*k-2)}" height="${tall}" rx="6"/><text class="in" x="${f(c)}" y="${y-(wide?6:-5)}" text-anchor="middle">${wide?"Line ":""}${i}</text>`+(wide?`<text class="in2" x="${f(c)}" y="${y+17}" text-anchor="middle">${mm(LINE)}</text>`:""); };
+  for(let i=0;i<w.n;i++) s+=line(i*LINE+(i<w.first||w.n===1?0:w.left),i+1);
+  let a=0,b=0;                                                   // where the red part starts and ends
+  if(w.n===0){ s+=`<rect class="toowide" x="${f(X(0)+1)}" y="${top}" width="${f(LINE*k-2)}" height="${tall}" rx="6"/>`; a=T; b=LINE; }
+  else if(!w.fits){ a=(w.n===1?1:w.first)*LINE; b=a+w.left; }
+  if(b) s+=`<rect class="sliver" x="${f(X(a)+(w.n?1:0))}" y="${top}" width="${f((b-a)*k-(w.n?2:0))}" height="${tall}"/>`;
+  s+=`<path class="face" d="M${f(X(0))} ${top-6}V${top+tall+6}"/>`;
+  el.wall.innerHTML=s; el.wall.setAttribute("class",w.fits?"fits":"");
+  // the good sizes still to come stand as guides beside the wall
+  stage.querySelectorAll(".guide").forEach(e=>e.setAttribute("d",`M${e.dataset.x} ${+e.dataset.at>Math.max(T,LINE)?top:top+tall+6}V${G.axis}`));
+  // the size of the whole wall
+  el.size.setAttribute("d",`M${f(X(0)+1)} ${sizeY}H${f(X(T)-1)}M${f(X(0)+7)} ${sizeY-4}l-6 4l6 4M${f(X(T)-7)} ${sizeY-4}l6 4l-6 4`);
+  el.sizeText.setAttribute("x",f(X(T/2))); el.sizeText.textContent=mm(T);
+  // the size of the red part. The words stay inside the drawing
+  el.note.style.display=b?"":"none";
+  if(b){ el.noteText.textContent=w.n?mm(b-a)+" Sliver":mm(b-a)+" Too Wide"; const c=X((a+b)/2), half=el.noteText.getComputedTextLength()/2;
+    el.noteText.setAttribute("x",f(clamp(c,m+half,W-m-half))); el.lead.setAttribute("d",`M${f(c)} ${noteY+6}V${top-3}`); }
+  el.hand.setAttribute("transform",`translate(${f(X(T))} 0)`);
+  el.sign.textContent=w.fits?"Fits Exactly":w.n?"Does Not Fit":"Too Thin"; el.sign.setAttribute("class",w.fits?"good":"head");
+  $("thick").value=T; $("tv").textContent=mm(T); $("thick").setAttribute("aria-valuetext",mm(T));
+  for(const [id,v,name] of [["down",thinner(T),"thinner"],["up",thicker(T),"thicker"]]){ const e=$(id); e.textContent=v?mm(v):"None";
+    e.setAttribute("aria-disabled",String(!v)); e.setAttribute("aria-label",v?`${mm(v)}, the next good size ${name}`:`None, no ${name} good size on this scale`); }
+  const h=words(); if(readout.dataset.w!==h){ readout.dataset.w=h; readout.innerHTML=h; }
+}
+
+/* ---------- Words ---------- */
+const GOOD=["","This is the thinnest wall that will print.","This size is good for light walls and raised details.","This size is good for everyday walls.","This size is good for parts that carry a load. Four lines leave no space for infill, the loose pattern a printer puts inside thick parts, so the wall is solid plastic."];
+function words(t=T){
+  const {n,left,fits}=wall(t), layers=`<p class="muted">These steps suit layers of 0.15 and 0.20${nb}mm. Thicker layers draw wider lines, so check the profile in the slicer.</p>`; let h,p;
+  if(fits){ h=`Yes, ${mm(t)} is ${NAME[n]} Whole ${n===1?"Line":"Lines"}`; p=(n===1?"The line fills the wall from face to face. ":"The lines fill the wall from face to face, with no sliver. ")+GOOD[n]; }
+  else if(!n){ h=`No, ${mm(t)} is Too Thin for One Line`; p=`The nozzle draws a line ${mm(LINE)} wide, so the line is wider than the wall. The nearest good size is ${mm(LINE)}, the thinnest that will print.`; }
+  else { h=`No, ${mm(t)} Leaves a ${mm(left)} Sliver`;
+    p=`${NAME[n]} ${lines(n)} ${n===1?"takes":"take"} up ${mm(n*LINE)}, and there is no room for another. The sliver ends up as a gap or a weak filler. `;
+    p+=n<MOST?`The nearest good sizes are ${mm(n*LINE)} for ${low(n)} ${lines(n)} and ${mm((n+1)*LINE)} for ${low(n+1)}.`:`The nearest good size is ${mm(n*LINE)} for ${low(n)} lines. Five lines need ${mm((n+1)*LINE)}, which is past the end of this scale.`; }
+  return `<h3>${h}</h3><p>${p}</p>${layers}`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(let t=MIN;t<=MAX;t+=STEP){ ghost.innerHTML=words(t); m=Math.max(m,ghost.offsetHeight); }
+  ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const set=v=>{ v=clamp(Math.round(v/STEP)*STEP,MIN,MAX); if(v!==T){ T=v; update(); } };
+function wire(){
+  const h=el.hand; let x,t;
+  h.addEventListener("pointerdown",e=>{ e.preventDefault(); h.setPointerCapture(e.pointerId); x=e.clientX; t=T; });
+  h.addEventListener("pointermove",e=>{ if(h.hasPointerCapture(e.pointerId)) set(t+(e.clientX-x)/G.k); });
+  h.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+$("thick").addEventListener("input",e=>set(+e.target.value));
+$("down").addEventListener("click",()=>{ const v=thinner(T); if(v) set(v); });
+$("up").addEventListener("click",()=>{ const v=thicker(T); if(v) set(v); });
+$("reset").addEventListener("click",()=>set(START));
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(()=>{ update(); hold(); });
+</script>
+</body>
+</html>

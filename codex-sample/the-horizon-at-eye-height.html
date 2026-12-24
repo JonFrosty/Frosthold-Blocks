@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Horizon at Eye Height</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --low:var(--accent); --high:var(--purple); --mylow:var(--emerald-light); --myhigh:var(--emerald-dark); --shadow:var(--page); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --high:var(--purple-lightest); --mylow:var(--emerald); --myhigh:var(--emerald-lightest); --shadow:var(--text-muted); } }
+  /* A finger may scroll the page from the drawing, except on the horizon and the green post. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums lining-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .on{fill:var(--text);paint-order:stroke;stroke:var(--surface-raised);stroke-width:5px;stroke-linejoin:round;}
+  svg .mine{font-weight:700;}
+  svg .mid{text-anchor:middle;} svg .end{text-anchor:end;}
+  .ground{fill:var(--surface-raised);}
+  .grid{fill:none;stroke:url(#fade);stroke-width:1;}
+  .shadow{fill:var(--shadow);fill-opacity:.5;}
+  .low{fill:var(--low);} .high{fill:var(--high);} .edge{fill:none;stroke:var(--low);stroke-width:1.5;}
+  .my .low{fill:var(--mylow);} .my .high{fill:var(--myhigh);} .my .edge{stroke:var(--mylow);}
+  .sky{stroke:var(--hi);stroke-width:2.5;fill:none;} .sight{stroke:var(--hi);stroke-width:2;stroke-dasharray:6 5;fill:none;}
+  .eye{fill:var(--hi);} .floor{stroke:var(--text-muted);stroke-width:2;stroke-linecap:round;}
+  .arrow{fill:none;stroke:var(--purple-dark);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .grab{fill:transparent;cursor:ns-resize;touch-action:none;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;} .control .value{min-width:52px;text-align:right;}
+  .btn-row{flex-wrap:nowrap;margin-top:var(--s1);} .btn-row .btn{flex:1 1 auto;padding-left:var(--s2);padding-right:var(--s2);} #reset{width:100%;min-width:80px;}
+  @media (min-width:620px){
+    .controls{grid-template-columns:minmax(290px,1.5fr) 1fr auto;}
+    .far{display:grid;grid-template-columns:1fr auto;gap:var(--s1) 0;min-height:0;} .far label,.far .value{line-height:40px;} .far input{grid-area:2/1/3/3;width:100%;}
+  }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">The Horizon at Eye Height</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Sit down, move the green post away, and watch where the horizon cuts each post.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">Your Eye</legend>
+      <div class="control"><label for="eye">Height</label><input type="range" id="eye" min="0.03" max="1.9" step="0.01"><output class="value" id="ev" for="eye"></output></div>
+      <div class="btn-row">
+        <button class="btn" type="button" data-eye="0.03">Gecko</button>
+        <button class="btn" type="button" data-eye="1.2">Seated</button>
+        <button class="btn" type="button" data-eye="1.6">Standing</button>
+      </div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Green Post</legend>
+      <div class="control far"><label for="dist">Distance</label><input type="range" id="dist" min="5" max="20" step="0.5"><output class="value" id="dv" for="dist"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Drawing Fundamentals article. The distances are an example.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// All sizes are in metres. Every post is 2 m tall. Drawn height is post height divided by distance.
+// The ground is flat and the eye looks level, so a point y above the ground is drawn (eye - y) / distance below the horizon.
+// The picture is cropped so that the foot of the nearest post stays still while the horizon moves.
+const POST=2, NEAR=5, FAR=20, FIXED=[5,10,20], THICK=.25, LOW=.03, TOP=1.9;
+const START={ e:1.6, d:5 }, S={...START};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+let W=0, G, el={};
+const nb="\u00A0", num=v=>String(+v.toFixed(2)), m=v=>num(v)+nb+"m", pc=()=>num(S.e/POST*100)+"%", f=v=>v.toFixed(2);
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth;
+  const wide=W>=460, pad=wide?16:12, P=wide?(W>=1060?230:190):150, foot=(wide?44:62)+P, base=foot+50;
+  const left=wide?pad+74:pad+2, right=W-pad-(wide?40:32), step=(right-left)/4;
+  const xs=[0,1,2,3].map(i=>left+step*i+(wide?step*.36:step/2-2));
+  const room=wide?46:34, sc=Math.min((W-2*pad-room-8)/(FAR+.6),W>=1060?34:29), sx=(W-(room+(FAR+.6)*sc+8))/2+room, sTop=base+(wide?38:42), sFoot=sTop+POST*sc, H=Math.round(sFoot+30);
+  G={P,K:P*NEAR/POST,foot,base,xs,cx:W/2,wide,pad,sc,sx,sFoot};
+  const post=(id,c)=>`<g class="${c}" id="${id}"><path class="high"/><path class="low"/><path class="edge"/></g>`;
+  stage.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Above, four posts of the same height on flat ground at different distances, with the horizon crossing them. Below, the same posts from the side, with a level line from the eye.">
+  <defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" x2="0" y2="${base}"><stop offset="0.03" stop-color="var(--text-muted)" stop-opacity="0"/><stop offset="0.3" stop-color="var(--text-muted)" stop-opacity=".34"/></linearGradient><clipPath id="c"><rect width="${W}" height="${base}"/></clipPath></defs>
+  <g clip-path="url(#c)"><rect class="ground" id="ground" x="0" width="${W}"/><path class="grid" id="grid"/><path class="shadow" id="shadow"/><path class="sky" id="sky"/>
+  ${xs.map((x,i)=>post("p"+i,i===3?"my":"")).join("")}<path class="sky" id="cuts"/></g>
+  <text class="head" x="${pad}" y="26">What You See</text>
+  ${wide?`<text class="head" id="hz" x="${pad}">Horizon</text>`:`<path class="sky" d="M${W-pad-84} 21h22"/><text class="head end" x="${W-pad}" y="26">Horizon</text>`}
+  ${xs.map((x,i)=>`<text class="head ${wide?"":"mid"}" id="s${i}" x="${f(x)}"></text><text class="on mid ${i===3?"mine":""}" id="d${i}" x="${f(x)}"></text>`).join("")}
+  <g id="grip"><circle class="eye" cx="${W-pad-12}" r="12"/><path class="arrow" d="M${W-pad-12} -6v12m-4 -4l4 4l4 -4m-8 -4l4 -4l4 4"/></g>
+  <rect class="grab" id="hgrab" x="0" width="${W}" height="40"/><rect class="grab" id="pgrab"/>
+  <text class="head" x="${pad}" y="${base+26}">Seen from the Side</text>
+  <path class="floor" d="M${f(sx-room+8)} ${f(sFoot+1)}H${f(sx+(FAR+.6)*sc)}"/>
+  ${FIXED.map((d,i)=>post("q"+i,"")+`<text class="mid" x="${f(sx+d*sc)}" y="${f(sFoot+21)}">${m(d)}</text>`).join("")}${post("q3","my")}
+  <path class="sight" id="sight"/><circle class="eye" id="dot" cx="${f(sx)}" r="5"/><text class="head end" id="el" x="${f(sx-10)}">Eye</text></svg>`;
+  el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function draw(g,x,w,top,cut,foot){
+  const [a,b,c]=g.children, l=f(x-w/2), r=f(x+w/2);
+  a.setAttribute("d",`M${l} ${f(top)}H${r}V${f(cut)}H${l}Z`); b.setAttribute("d",`M${l} ${f(cut)}H${r}V${f(foot)}H${l}Z`); c.setAttribute("d",`M${l} ${f(top)}H${r}V${f(foot)}H${l}Z`);
+}
+function update(){
+  const {K,foot,base,xs,cx,sc,sx,sFoot,wide}=G, hy=foot-K*S.e/NEAR, ds=[...FIXED,S.d], gy=d=>hy+K*S.e/d;
+  el.fade.setAttribute("y1",f(hy)); el.ground.setAttribute("y",f(hy)); el.ground.setAttribute("height",f(base-hy));
+  // lines on the ground, 2 m apart, that run straight away from the eye, and one across at each fixed post
+  let g=""; for(let X=-11;X<=11;X+=2) g+=`M${f(cx+X*K/200)} ${f(gy(200))}L${f(cx+X*(base-hy)/S.e)} ${base}`;
+  for(const d of FIXED) g+=`M0 ${f(gy(d))}H${W}`; el.grid.setAttribute("d",g);
+  let sh="", cuts="";
+  ds.forEach((d,i)=>{
+    const x=xs[i], w=THICK*K/d, top=hy-K*(POST-S.e)/d, y=gy(d);
+    draw(el["p"+i],x,w,top,hy,y); cuts+=`M${f(x-w/2-4)} ${f(hy)}H${f(x+w/2+4)}`;
+    // the shadow lies on the ground to the left and a little away from the eye
+    const X=(x-cx)*d/K, far=d*1.12, at=u=>f(cx+(X+u-1.3)*K/far);
+    sh+=`M${f(x-w/2)} ${f(y)}L${at(-THICK/2)} ${f(gy(far))}L${at(THICK/2)} ${f(gy(far))}L${f(x+w/2)} ${f(y)}Z`;
+    // on a phone the share sits over the post, because there is no room beside it
+    el["s"+i].setAttribute("x",f(wide?x+w/2+6:x)); el["s"+i].setAttribute("y",f(wide?hy-8:top-8)); el["s"+i].textContent=pc();
+    el["d"+i].setAttribute("y",f(y+22)); el["d"+i].textContent=m(d);
+    draw(el["q"+i],sx+d*sc,i===3?5:9,sFoot-POST*sc,sFoot-S.e*sc,sFoot);
+    if(i===3){ const bw=Math.max(w,44), a=Math.min(top,hy-22); for(const [k,v] of Object.entries({x:x-bw/2,y:a,width:bw,height:Math.max(y-a,44)})) el.pgrab.setAttribute(k,f(v)); }
+  });
+  el.shadow.setAttribute("d",sh); el.sky.setAttribute("d",`M0 ${f(hy)}H${W}`); el.cuts.setAttribute("d",cuts);
+  if(el.hz) el.hz.setAttribute("y",f(hy-8));
+  el.grip.setAttribute("transform",`translate(0 ${f(hy)})`); el.hgrab.setAttribute("y",f(hy-20));
+  const ey=sFoot-S.e*sc; el.sight.setAttribute("d",`M${f(sx)} ${f(ey)}H${f(sx+(FAR+.6)*sc)}`); el.dot.setAttribute("cy",f(ey)); el.el.setAttribute("y",f(Math.min(ey+5,sFoot-6)));
+  $("eye").value=S.e; $("ev").textContent=m(S.e); $("eye").setAttribute("aria-valuetext",m(S.e));
+  $("dist").value=S.d; $("dv").textContent=m(S.d); $("dist").setAttribute("aria-valuetext",m(S.d));
+  document.querySelectorAll("[data-eye]").forEach(b=>{ const on=+b.dataset.eye===S.e; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+const PART={"0.4":"one fifth","0.5":"one quarter","0.8":"two fifths","1":"half","1.2":"three fifths","1.5":"three quarters","1.6":"four fifths"};
+const ADULT={"0.03":"below the ankles","1.2":"at the chest","1.6":"at the eyes"};
+function words(){
+  const e=num(S.e), part=PART[e], t=S.d/NEAR;
+  let p=`Your eye is ${m(S.e)} up, so the horizon crosses every 2${nb}m post at that height. That is ${part?part+" of":pc()+" of"} its height, near or far.`;
+  if(ADULT[e]) p+=` It would cut an adult ${ADULT[e]}.`;
+  const q=t===1?`The green post is as far away as the 5${nb}m post, so both are drawn the same size.`
+    :`The green post is ${t===2?"twice":t===4?"four times":num(t)+" times"} as far away as the 5${nb}m post, so it is drawn ${t===2?"half":t===4?"a quarter":Math.round(100/t)+"%"} as big. The cut has not moved from ${pc()}.`;
+  return `<h3>The Horizon Cuts Every Post at ${pc()}</h3><p>${p}</p><p>${q}</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let h=0; ghost.style.width=readout.offsetWidth+"px";
+  for(S.e of [.03,1.2,1.5,1.6,1.25,1.85]) for(S.d of [5,10,12.5,17.5,20]){ ghost.innerHTML=words(); h=Math.max(h,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=h+"px"; }
+
+/* ---------- Hands ---------- */
+const setEye=v=>{ v=clamp(Math.round(v*100)/100,LOW,TOP); if(v!==S.e){ S.e=v; update(); } };
+const setFar=v=>{ v=clamp(Math.round(v*2)/2,NEAR,FAR); if(v!==S.d){ S.d=v; update(); } };
+function drag(n,get,set){ let y,v;
+  n.addEventListener("pointerdown",e=>{ e.preventDefault(); n.setPointerCapture(e.pointerId); y=e.clientY; v=get(); });
+  n.addEventListener("pointermove",e=>{ if(n.hasPointerCapture(e.pointerId)) set(v,y-e.clientY); });
+  n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+function wire(){
+  drag(el.hgrab,()=>S.e,(v,up)=>setEye(v+up/G.P*POST));
+  drag(el.pgrab,()=>S.d,(v,up)=>setFar(v*Math.pow(2,up/60)));   // up is away, and 60 px is twice as far
+}
+$("eye").addEventListener("input",e=>setEye(+e.target.value));
+$("dist").addEventListener("input",e=>setFar(+e.target.value));
+document.querySelectorAll("[data-eye]").forEach(b=>b.addEventListener("click",()=>setEye(+b.dataset.eye)));
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

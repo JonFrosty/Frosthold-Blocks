@@ -174,7 +174,7 @@ function words(){
       : k<n/2?". Most of the red now sits after the check, so move it later."
       : ". Fewer runs end wrong this late, but failures wait longer to be found.";
   }
-  const l=link("automations","Read about Automations")+link("skills","Read about Claude Skills")+link("cookbook","See the Claude Cookbook");
+  const l=link("automations","Read about Automation")+link("skills","Read about Claude Skills")+link("cookbook","Read about Claude");
   return `<h3>${h}</h3><p>${a}${b}</p>${l?`<div class="links">${l}</div>`:""}`;
 }
 // The box is always as tall as its longest text, so the block never changes height.

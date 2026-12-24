@@ -300,7 +300,7 @@ const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_bl
 // How light a white surface looks, by the sum behind the article's table, with 15% of even light in the room
 const looks=c=>Math.cbrt(.85*c+.15);
 function words(){
-  let h,p,q,l; const T={anatomy:"Blender Anatomy & Form",merch:"Merch Artwork Design",characters:"Blender Characters & Art",cartoon:"2D Cartoon Animation"};
+  let h,p,q,l; const T={anatomy:"Anatomy & Proportion",merch:"Garment Artwork",characters:"3D Character Modelling",cartoon:"2D Cartoon Animation"};
   if(S.form==="ball"){ const d=darkShare(), s=Math.round(d*100);
     if(s<25){ h="Too Little Shadow"; p=s<3?"Almost none of the ball you see is dark, so it looks flat.":`Only ${s}% of the ball you see is dark. Under a quarter, a drawn shadow looks like dirt.`; }
     else if(s<=40){ h="A Clear Light Side & Dark Side"; p=`${s}% of the ball you see is dark. A quarter to two fifths is a good share for a drawn shadow.`; }

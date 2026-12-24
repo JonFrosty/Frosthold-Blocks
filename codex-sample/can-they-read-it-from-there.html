@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can They Read it from There</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --easy:var(--emerald-light); --ink:var(--text); --hi:var(--gold-light); --seam:var(--accent); }
+  @media (prefers-color-scheme: light){ :root{ --easy:var(--emerald); --ink:var(--surface); --hi:var(--gold-700); --seam:var(--purple-lightest); } }
+  /* A finger may scroll the page from the drawing, except on the reader. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .easy{font-weight:700;fill:var(--easy);} svg .just{font-weight:700;fill:var(--accent);} svg .small{font-weight:700;fill:var(--text);}
+  svg .word{font-size:100px;font-weight:700;fill:var(--ink);text-anchor:middle;font-variant-numeric:normal;}
+  .wall{fill:var(--surface);}
+  .cloth{fill:var(--purple);} .shade{fill:var(--purple-dark);} .edge{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;}
+  .seam{fill:none;stroke:var(--seam);stroke-opacity:.45;stroke-width:1;stroke-linecap:round;}
+  /* The same three colours name the three answers everywhere */
+  .z-easy{fill:var(--emerald);} .z-just{fill:var(--purple-700);} .z-small{fill:var(--surface-raised);}
+  svg .on{font-weight:700;fill:var(--ink);} svg .off{font-weight:700;fill:var(--text);}
+  .tick{stroke:var(--text-muted);stroke-opacity:.5;stroke-width:1;}
+  .m-easy{stroke:var(--easy);stroke-width:2;fill:none;} .m-just{stroke:var(--accent);stroke-width:2;fill:none;}
+  .wearer{stroke:var(--accent);fill:var(--accent);} .reader{stroke:var(--hi);fill:var(--hi);} .limb{fill:none;stroke-linecap:round;stroke-linejoin:round;}
+  .here{stroke:var(--hi);stroke-width:3;stroke-linecap:round;}
+  #reader{cursor:ew-resize;touch-action:none;} #reader .grab{fill:transparent;stroke:none;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;} .control .value{min-width:56px;text-align:right;white-space:nowrap;}
+  #reset{min-width:90px;width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr 1fr auto;} }
+  /* Up to 879 px the name and value sit above the slider, which then has the whole width. It keeps a 40 px touch height */
+  @media (max-width:879px){
+    .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;} .control input{grid-area:2/1/3/3;width:100%;margin:-8px 0 -12px;} .control label,.control .value{position:relative;z-index:1;pointer-events:none;}
+    .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Can They Read it from There</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Move the reader, then raise the letters until the word is easy to read.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Word</legend>
+      <div class="control"><label for="height">Height of a Capital</label><input type="range" id="height" min="4" max="50" step="1"><output class="value" id="hv" for="height"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Reader</legend>
+      <div class="control"><label for="dist">Distance</label><input type="range" id="dist" min="5" max="180" step="1"><output class="value" id="dv" for="dist"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the Codex article Brand Guidelines. The shirt and its word are examples.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The two rules of the article. Distances are kept in tenths of a metre and rounded as its table rounds them,
+// so 6 mm gives 0.7 m and 2.2 m, and the verdict always agrees with the two marks.
+const EASY=120, LIMIT=360, FAR=180, WORD="DICE";
+const reach=(h,times)=>Math.round(h*times/100);
+const START={ h:10, d:24 }, S={...START};
+const verdict=()=>S.d<=reach(S.h,EASY)?"easy":S.d<=reach(S.h,LIMIT)?"just":"small";
+const NAME={easy:"Easy to Read",just:"Only Just",small:"Too Small"};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// The shirt is an example, 920 mm across the sleeves. Its outline is drawn in units of UNIT mm.
+const UNIT=920/148, CHEST=36;
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+let W=0, G, el={}, CAP=.705;
+const nb="\u00A0", m1=t=>(t%10?(t/10).toFixed(1):String(t/10))+nb+"m", mm=h=>h+nb+"mm", f=v=>v.toFixed(2);
+
+/* A closed outline with a rounded corner at each point [x, y, r] */
+function rounded(pts){
+  const n=pts.length; let d="";
+  pts.forEach(([x,y,r],i)=>{ const a=pts[(i+n-1)%n], b=pts[(i+1)%n], la=Math.hypot(a[0]-x,a[1]-y), lb=Math.hypot(b[0]-x,b[1]-y), q=Math.min(r,la/2,lb/2);
+    d+=`${i?"L":"M"}${f(x+(a[0]-x)*q/la)} ${f(y+(a[1]-y)*q/la)}Q${f(x)} ${f(y)} ${f(x+(b[0]-x)*q/lb)} ${f(y+(b[1]-y)*q/lb)}`; });
+  return d+"Z";
+}
+const NECK=[[0,12,14],[17,0,1],[47,9,8],[74,31,3],[65,47,3],[50,37,3],[49,133,4]];
+const shirtPath=u=>rounded([...NECK,...NECK.slice(1).reverse().map(([x,y,r])=>[-x,y,r])].map(([x,y,r])=>[x*u,(y-CHEST)*u,r*u]));
+
+/* A small standing person seen from the side, 52 px tall, eyes at x = 0. s is 1 when facing left, -1 when facing right */
+const person=s=>{ const c=s*7;
+  return `<circle cx="${c}" cy="-46" r="6" stroke="none"/><path class="limb" stroke-width="9" d="M${c+s} -33V-23"/><path class="limb" stroke-width="5" d="M${c+s*2.2} -20V-2.5M${c-s*.8} -20V-2.5"/><path class="limb" stroke-width="4" d="M${c+s*.5} -33L${c-s*3} -26L${c-s*6} -21"/>`; };
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=460, m=wide?16:12, top=40, ph=wide?236:220;
+  const x0=m+20, x1=W-m-24, ground=top+ph+86, bar=26, H=ground+bar+76;
+  G={m,x0,x1,ground,bar,wide,cx:W/2,cy:top+ph*.5,k:wide?1200:Math.min(1200,(W-2*m)*2.9),X:t=>x0+(x1-x0)*t/FAR};
+  const X=G.X, y=ground;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Above, a shirt with one word, drawn at the size it looks from where the reader stands. Below, a distance line from the shirt to 18 metres, with the easy distance and the limit marked.">
+  <defs><clipPath id="c1"><rect x="${m}" y="${top}" width="${W-2*m}" height="${ph}" rx="8"/></clipPath><clipPath id="c2"><path id="cut"/></clipPath><clipPath id="c3"><rect x="${x0}" y="${y}" width="${x1-x0}" height="${bar}" rx="5"/></clipPath></defs>
+  <text class="head" id="title" x="${m}" y="27"></text><text id="sign" x="${W-m}" y="27" text-anchor="end"></text>
+  <g clip-path="url(#c1)"><rect class="wall" x="${m}" y="${top}" width="${W-2*m}" height="${ph}"/>
+    <g id="shirt"><g clip-path="url(#c2)"><path class="shade" id="under"/><path class="cloth" id="cloth"/></g>
+      <path class="seam" id="seams"/><path class="edge" id="edge"/><text class="word" id="word">${WORD}</text></g></g>
+  <g clip-path="url(#c3)"><rect class="z-easy" id="ze" x="${x0}" y="${y}" height="${bar}"/><rect class="z-just" id="zj" y="${y}" height="${bar}"/><rect class="z-small" id="zs" y="${y}" height="${bar}"/></g>
+  <text class="on" id="te" y="${y+18}" text-anchor="middle">${NAME.easy}</text><text class="on" id="tj" y="${y+18}" text-anchor="middle">${NAME.just}</text><text class="off" id="ts" y="${y+18}" text-anchor="middle">${NAME.small}</text>`;
+  for(let i=0;i<=18;i++) s+=`<path class="tick" d="M${f(X(i*10))} ${y+bar+2}v${i%3?4:7}"/>`;
+  for(let i=0;i<=18;i+=3) s+=`<text class="num" data-x="${X(i*10)}" x="${f(X(i*10))}" y="${y+bar+25}" text-anchor="middle">${i===18?"18"+nb+"m":i}</text>`;
+  s+=`<path class="m-just" id="lj"/><text class="just" id="nj" y="${y+bar+45}"></text><path class="m-easy" id="le"/><text class="easy" id="ne" y="${y+bar+66}"></text>
+  <g class="wearer" transform="translate(${x0-2} ${y-2})">${person(-1)}</g>
+  <g id="reader"><rect class="grab" x="-16" y="-78" width="44" height="${78+bar}"/><g class="reader" transform="translate(0 -2)">${person(1)}</g><path class="here" d="M0 1.5V${bar-1.5}"/><text class="head" id="rl" y="-60" text-anchor="middle"></text></g></svg>`;
+  stage.innerHTML=s; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  wire(); update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function update(){
+  const {k,X,x0,x1,ground:y,bar,m}=G, v=verdict(), e=reach(S.h,EASY), l=reach(S.h,LIMIT), px=k/(S.d*100);   // px for each mm of cloth, seen from there
+  const u=UNIT*px, P=(a,b)=>`${f(a*u)} ${f((b-CHEST)*u)}`, d=shirtPath(u);
+  el.cut.setAttribute("d",d); el.under.setAttribute("d",d); el.edge.setAttribute("d",d+`M${P(-17,0)}Q${P(0,7)} ${P(17,0)}`); el.cloth.setAttribute("d",d);
+  el.cloth.setAttribute("transform",`translate(${f(3*u)} ${f(-3*u)})`);
+  el.seams.setAttribute("d",`M${P(-21,1.4)}Q${P(0,24.5)} ${P(21,1.4)}`+[-1,1].map(s=>`M${P(s*50,37)}Q${P(s*46,22)} ${P(s*47,9)}M${P(s*71,34.5)}L${P(s*62.5,43.5)}`).join("")+`M${P(-49,128)}L${P(49,128)}`);
+  const cap=S.h*px, z=cap/(CAP*100); el.word.setAttribute("transform",`translate(0 ${f(cap/2)}) scale(${z.toFixed(5)})`);
+  // from far away the whole shirt fits, so it moves to the middle of the frame
+  el.shirt.setAttribute("transform",`translate(${G.cx} ${f(G.cy-30.5*u*clamp((3-u)/2,0,1))})`);
+  el.title.textContent=`${G.wide?"The Shirt from":"From"} ${m1(S.d)}`; el.sign.textContent=NAME[v]; el.sign.setAttribute("class",v);
+  // the distance line
+  const xe=X(e), xl=X(l), seat=(r,t,a,b,w)=>{ if(r!==el.ze) r.setAttribute("x",f(a)); r.setAttribute("width",f(Math.max(0,b-a))); t.setAttribute("x",f((a+b)/2)); t.style.display=b-a>w?"":"none"; };
+  seat(el.ze,el.te,x0,xe,104); seat(el.zj,el.tj,xe,xl,84); seat(el.zs,el.ts,xl,x1,88);
+  const flag=(line,t,x,row,words)=>{ t.textContent=words; const left=x+8+t.getComputedTextLength()>W-m+2; line.setAttribute("d",`M${f(x)} ${y+bar}V${row}`); t.setAttribute("x",f(left?x-8:x+8)); t.setAttribute("text-anchor",left?"end":"start"); };
+  flag(el.lj,el.nj,xl,y+bar+46,`Limit ${m1(l)}`); flag(el.le,el.ne,xe,y+bar+67,`Easy to ${m1(e)}`);
+  stage.querySelectorAll(".num").forEach(t=>{ const x=+t.dataset.x, r=x>x1-2?26:14; t.style.display=Math.abs(x-xe)<r||Math.abs(x-xl)<r?"none":""; });
+  const xr=X(S.d); el.reader.setAttribute("transform",`translate(${f(xr)} ${y})`); el.rl.textContent=m1(S.d); el.rl.setAttribute("x",f(Math.min(7,W-m-22-xr)));
+  $("height").value=S.h; $("hv").textContent=mm(S.h); $("height").setAttribute("aria-valuetext",mm(S.h));
+  $("dist").value=S.d; $("dv").textContent=m1(S.d); $("dist").setAttribute("aria-valuetext",m1(S.d));
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+function words(){
+  const v=verdict(), e=reach(S.h,EASY), l=reach(S.h,LIMIT), at=m1(S.d); let need=1; while(reach(need,EASY)<S.d) need++;
+  const p={ easy:`Capitals of ${mm(S.h)} are easy to read up to ${m1(e)}, and this reader is at ${at}.`,
+    just:`A person with fair eyesight can just make the word out from ${at}.`,
+    small:`Capitals of ${mm(S.h)} reach their limit at ${m1(l)}, and this reader is at ${at}.` }[v];
+  const q=v==="easy"?(S.h===20?"About 20"+nb+"mm is what a joke wants when it has to work across a game table.":S.h===6?"A caption at 6"+nb+"mm is for friends sitting close.":`The smallest capitals that are easy to read from here are ${mm(need)}.`)
+    :`To be easy to read from here, the capitals need to be ${mm(need)} tall.`;
+  return `<h3>${NAME[v]}</h3><p>${p}</p><p>${q}</p><p class="muted">This is the best case. Both rules come from flat signs, not from moving cotton.</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}, done=new Set(); let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(S.h=4;S.h<=50;S.h++) for(S.d=5;S.d<=FAR;S.d++){ const w=words(), key=w.replace(/\d/g,"0"); if(done.has(key)) continue; done.add(key); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+function wire(){
+  const n=el.reader; let x,d;
+  n.addEventListener("pointerdown",e=>{ e.preventDefault(); n.setPointerCapture(e.pointerId); x=e.clientX; d=S.d; });
+  n.addEventListener("pointermove",e=>{ if(!n.hasPointerCapture(e.pointerId)) return; const v=clamp(Math.round(d+(e.clientX-x)/(G.x1-G.x0)*FAR),5,FAR); if(v!==S.d){ S.d=v; update(); } });
+  n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+}
+$("height").addEventListener("input",e=>{ S.h=+e.target.value; update(); });
+$("dist").addEventListener("input",e=>{ S.d=+e.target.value; update(); });
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+// The height of a capital is measured from the font itself, so the word is drawn to scale.
+function measure(){ const c=document.createElement("canvas").getContext("2d"); c.font="700 200px Nunito, system-ui, sans-serif"; const a=c.measureText("E").actualBoundingBoxAscent/200; if(a>.4) CAP=a; }
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+measure(); build();
+document.fonts.ready.then(()=>{ measure(); update(); hold(); });
+</script>
+</body>
+</html>

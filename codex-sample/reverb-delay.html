@@ -190,7 +190,7 @@ const tailEnd=()=>{ const l=M.rev[Math.round((LOOK+S.pre/1000)/DT)]; return LOOK
 const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
 function words(){
   const r=S.rs>OFF, d=S.ds>OFF, gap=Math.round(QUIET-M.wetAt), byRev=M.revAt>=M.echAt, n=M.reps.length, who=byRev?"reverb":"delay";
-  const buried=gap<1, lead="The quiet start of the next line"; let h,p,q,k=["liveMixing","Read about Live Sound Mixing"];
+  const buried=gap<1, lead="The quiet start of the next line"; let h,p,q,k=["liveMixing","Read about Mixing a Service"];
   if(!r&&!d){ h="Only the Dry Voice"; p="Nothing covers the next line. With no effect at all, a voice can sound small, dry and cut off from the band.";
     q="Bring one send up until you can just hear it, then pull it back a little."; k=["microphone","Read about the Dynamic Microphone"]; }
   else if(d&&S.fb>=75){ h=buried?"The Effects Bury the Next Line":"The Repeats Pile Up"; k=["feedback","Read about Feedback"];

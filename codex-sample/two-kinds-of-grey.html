@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two Kinds of Grey</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --go:var(--emerald-light); --stop:var(--error); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --go:var(--emerald); } }
+  .stage{touch-action:auto;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums lining-nums;}
+  svg .head{font-weight:700;fill:var(--text);} svg .good{font-weight:700;fill:var(--go);} svg .bad{font-weight:700;fill:var(--stop);}
+  .edge{fill:none;stroke:var(--text-muted);stroke-width:1;}
+  .arrow{fill:none;stroke:var(--text-muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .pin{fill:var(--text);}
+  /* the words at the two ends of the scale lie on black and on white, in both colour schemes */
+  svg .on-black{fill:#F6F1E7;} svg .on-white{fill:#252027;}
+  .rail{fill:var(--surface-raised);} .gapfill{fill:var(--hi);} .gapfill.good{fill:var(--go);} .gapfill.bad{fill:var(--stop);}
+  .tick{stroke:var(--text);stroke-width:2;stroke-linecap:round;}
+  /* controls */
+  .controls{display:grid;grid-template-columns:minmax(0,1fr);}
+  .picks{display:flex;align-items:center;justify-content:space-between;gap:var(--s1);}
+  .swatches{display:flex;margin-left:-7px;}
+  .sw{position:relative;width:40px;height:40px;display:grid;place-items:center;}
+  .sw input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+  .sw span{width:26px;height:26px;border-radius:50%;border:1px solid var(--text-muted);pointer-events:none;outline:2px solid transparent;outline-offset:2px;transition:outline-color var(--t-fast) var(--ease);}
+  .sw input:hover + span{outline-color:var(--accent);} .sw input:checked + span{outline-color:var(--hi);}
+  .sw:has(input:focus-visible),.own:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:1px;}
+  .sw:has(input:focus-visible){border-radius:var(--r-sm);}
+  .own{position:relative;display:flex;align-items:center;gap:var(--s2);min-height:42px;padding:0 var(--s2);white-space:nowrap;}
+  .own input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;cursor:pointer;}
+  .own i{width:20px;height:20px;border-radius:50%;border:1px solid currentColor;}
+  .btn-row .btn{flex:1 1 auto;}
+  #reset{width:100%;min-width:90px;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr 1fr;} }
+  @media (min-width:1080px){ .controls{grid-template-columns:1fr 1fr auto auto;} .btn-row .btn{min-width:90px;} }
+  .readout{font-variant-numeric:tabular-nums lining-nums;} .readout h3{font-variant-numeric:lining-nums;}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Two Kinds of Grey</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Switch the grey from HSL to OKLCH, then try your own pair and watch the gap.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The First Colour</legend><div class="control-pick" data-k="a"></div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Second Colour</legend><div class="control-pick" data-k="b"></div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Grey</legend><div class="btn-row">
+      <button class="btn" type="button" data-by="hsl">HSL</button>
+      <button class="btn" type="button" data-by="ok">OKLCH</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article Colour Theory. The greys are worked out from your two colours.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The set colours. They are the subject, so they are the same in both colour schemes.
+const SET=[["Purple","#431A5B"],["Green","#0F7B53"],["Gold","#D69729"]];
+const MARK=15;   // the gap to reach on the OKLCH scale, in hundredths
+
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+// HSL lightness is halfway between the largest and the smallest of the raw numbers
+const hslL=h=>{ const c=rgb(h); return (Math.max(...c)+Math.min(...c))/2; };
+// OKLCH lightness, from the published OKLab conversion
+const lin=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4, raw=y=>y<=.0031308?12.92*y:1.055*y**(1/2.4)-.055;
+const okL=h=>{ const [r,g,b]=rgb(h).map(lin);
+  return .2104542553*Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b)+.7936177850*Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b)-.0040720468*Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b); };
+// The raw number of the grey at a place on each scale, and the OKLCH lightness of a raw grey
+const rawOf={ hsl:v=>v, ok:v=>raw(v**3) }, okOfRaw=v=>Math.cbrt(lin(v));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const paint=v=>{ const n=Math.round(clamp(v,0,1)*255); return `rgb(${n},${n},${n})`; };
+
+const FIRST={a:"#431A5B",b:"#0F7B53",by:"hsl"}, S={...FIRST}, own={a:null,b:null}, D={};
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const still=matchMedia("(prefers-reduced-motion: reduce)"), f1=v=>(+v).toFixed(1);
+const nameOf=h=>(SET.find(c=>c[1]===h)||[h])[0];
+let W=0, G, el={}, raf=0;
+
+/* Everything shown is worked out from the rounded figures, so the numbers on screen always add up. */
+function facts(a=S.a,b=S.b){
+  const h=[a,b].map(c=>Math.round(hslL(c)*100)), o=[a,b].map(c=>Math.round(okL(c)*100));
+  const greys=h.map(v=>Math.round(okOfRaw(v/100)*100));
+  return { h, o, hGap:Math.abs(h[0]-h[1]), oGap:Math.abs(o[0]-o[1]), greyGap:Math.abs(greys[0]-greys[1]), flipped:(h[0]-h[1])*(o[0]-o[1])<0 };
+}
+const say=(v,by)=>by==="hsl"?v+"%":(v/100).toFixed(2), points=n=>n+"\u00A0point"+(n===1?"":"s");
+
+/* ---------- Layout ---------- */
+function build(){
+  if(stage.clientWidth<120) return;   // not laid out yet, and the observer below calls again
+  W=stage.clientWidth; const wide=W>=480, m=wide?20:14, ph=wide?(W>=1010?180:108):92, mid=56;
+  const pw=wide?(W-2*m-mid)/2:W-2*m, P=[{x:m,y:38},{x:wide?m+pw+mid:m,y:wide?38:38+ph+66}].map(p=>({...p,w:pw,h:ph}));
+  const T=P[1].y+ph+58, bar=T+46, bh=24, T2=bar+bh+62, rail=T2+13, H=rail+46, X=v=>m+v*(W-2*m);
+  G={P,X,bar,bh,rail,m};
+  const panel=(p,i)=>{ const cx=p.x+p.w/2, cy=p.y+p.h/2, r=p.h*.33;   // each half carries half a disc of the other colour
+    return `<clipPath id="cp${i}"><rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="8"/></clipPath>
+    <text class="head" id="pt${i}" x="${p.x}" y="${p.y-12}"></text>
+    <g clip-path="url(#cp${i})"><rect class="a${i}" x="${p.x}" y="${p.y}" width="${f1(p.w/2+.5)}" height="${p.h}"/><rect class="b${i}" x="${f1(cx)}" y="${p.y}" width="${f1(p.w/2)}" height="${p.h}"/>
+    <path class="b${i}" d="M${f1(cx+.3)} ${f1(cy-r)}A${f1(r)} ${f1(r)} 0 0 0 ${f1(cx+.3)} ${f1(cy+r)}Z"/><path class="a${i}" d="M${f1(cx)} ${f1(cy-r)}A${f1(r)} ${f1(r)} 0 0 1 ${f1(cx)} ${f1(cy+r)}Z"/></g>
+    <rect class="edge" x="${p.x+.5}" y="${p.y+.5}" width="${f1(p.w-1)}" height="${p.h-1}" rx="8"/>
+    <text id="la${i}" x="${f1(p.x+p.w/4)}" y="${p.y+p.h+23}" text-anchor="middle"></text><text id="lb${i}" x="${f1(p.x+p.w*.75)}" y="${p.y+p.h+23}" text-anchor="middle"></text>`; };
+  const ax=W/2, ay=38+ph/2;
+  stage.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="The two chosen colours side by side, then the greys they turn into. Below, both greys on a scale from black to white, and a line as long as the gap between them.">
+  <defs><linearGradient id="ramp"></linearGradient></defs>${P.map(panel).join("")}
+  ${wide?`<path class="arrow" d="M${ax-12} ${ay}h24m-8 -8l8 8l-8 8"/>`:""}
+  <text class="head" id="st" x="${m}" y="${T}"></text>
+  <rect x="${m}" y="${bar}" width="${W-2*m}" height="${bh}" rx="5" fill="url(#ramp)"/><rect class="edge" x="${m+.5}" y="${bar+.5}" width="${W-2*m-1}" height="${bh-1}" rx="5"/>
+  <text class="on-black" x="${m+8}" y="${bar+17}">Black</text><text class="on-white" x="${W-m-8}" y="${bar+17}" text-anchor="end">White</text>
+  <path class="pin" id="pa"/><text class="head" id="na" y="${bar-16}" text-anchor="middle"></text>
+  <path class="pin" id="pb"/><text class="head" id="nb" y="${bar+bh+27}" text-anchor="middle"></text>
+  <text class="head" id="gt" x="${m}" y="${T2}"></text><text id="sign" x="${W-m}" y="${T2}" text-anchor="end"></text>
+  <rect class="rail" x="${m}" y="${rail}" width="${W-2*m}" height="10" rx="5"/><rect class="gapfill" id="fill" x="${m}" y="${rail}" height="10" rx="2"/>
+  <g id="mark"><path class="tick" d="M${f1(X(MARK/100))} ${rail-5}v20"/><text class="head" x="${f1(X(MARK/100))}" y="${rail+32}" text-anchor="middle">0.15</text></g>
+  <text id="none" x="${m}" y="${rail+32}">The 0.15 mark belongs to OKLCH</text></svg>`;
+  el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  const all=q=>[...stage.querySelectorAll(q)]; el.A0=all(".a0"); el.B0=all(".b0"); el.A1=all(".a1"); el.B1=all(".b1");
+  update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function draw(){
+  const {X,bar,bh}=G, dn=(x,y)=>`M${f1(x-6)} ${y-9}h12l-6 8z`, up=(x,y)=>`M${f1(x-6)} ${y+9}h12l-6 -8z`;
+  el.A1.forEach(e=>e.setAttribute("fill",paint(D.ga))); el.B1.forEach(e=>e.setAttribute("fill",paint(D.gb)));
+  el.pa.setAttribute("d",dn(X(D.a),bar)); el.pb.setAttribute("d",up(X(D.b),bar+bh));
+  for(const [t,v] of [[el.na,D.a],[el.nb,D.b]]){ const w=t.getComputedTextLength()/2; t.setAttribute("x",f1(clamp(X(v),G.m+w,W-G.m-w))); }
+  el.fill.setAttribute("width",f1(X(D.gap)-X(0)));
+}
+function update(glide){
+  if(!G) return;
+  const F=facts(), hsl=S.by==="hsl", v=hsl?F.h:F.o, gap=hsl?F.hGap:F.oGap, ok=F.oGap>=MARK, A=nameOf(S.a), B=nameOf(S.b);
+  el.A0.forEach(e=>e.setAttribute("fill",S.a)); el.B0.forEach(e=>e.setAttribute("fill",S.b));
+  el.pt0.textContent="In Colour"; el.pt1.textContent=hsl?"HSL Grey":"True Grey by OKLCH";
+  el.la0.textContent=A; el.lb0.textContent=B; el.la1.textContent=say(v[0],S.by); el.lb1.textContent=say(v[1],S.by);
+  el.st.textContent=hsl?"Lightness by HSL":"Lightness by OKLCH";
+  el.na.textContent=A+" "+say(v[0],S.by); el.nb.textContent=B+" "+say(v[1],S.by);
+  el.gt.textContent="Gap of "+(hsl?gap+(gap===1?" Point":" Points"):say(gap,"ok"));
+  el.sign.textContent=hsl?"":ok?"Far Enough":"Too Close"; el.sign.setAttribute("class",ok?"good":"bad");
+  el.fill.setAttribute("class","gapfill"+(hsl?"":ok?" good":" bad"));
+  el.mark.style.display=hsl?"none":""; el.none.style.display=hsl?"":"none";
+  el.ramp.innerHTML=Array.from({length:41},(_,i)=>`<stop offset="${i/40}" stop-color="${paint(rawOf[S.by](i/40))}"/>`).join("");
+  for(const k of ["a","b"]){ const set=SET.some(c=>c[1]===S[k]), box=document.querySelector(`[data-k=${k}]`);
+    box.querySelectorAll(".sw input").forEach(n=>n.checked=n.value===S[k]);
+    const o=box.querySelector(".own"); o.classList.toggle("is-on",!set); o.querySelector("input").value=S[k].toLowerCase(); o.querySelector("i").style.background=own[k]||"transparent"; }
+  document.querySelectorAll("[data-by]").forEach(n=>{ const on=n.dataset.by===S.by; n.classList.toggle("is-on",on); n.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+  const at=v.map(n=>n/100), goal={a:at[0],b:at[1],ga:rawOf[S.by](at[0]),gb:rawOf[S.by](at[1]),gap:gap/100};
+  cancelAnimationFrame(raf);
+  if(!glide||still.matches){ Object.assign(D,goal); draw(); return; }
+  const from={...D}, t0=performance.now();
+  const go=t=>{ const u=clamp((t-t0)/300,0,1), k=1-(1-u)**3; for(const q in goal) D[q]=from[q]+(goal[q]-from[q])*k; draw(); if(u<1) raf=requestAnimationFrame(go); };
+  raf=requestAnimationFrame(go);
+}
+
+/* ---------- Words ---------- */
+function words(a=S.a,b=S.b,by=S.by,called=nameOf){
+  const F=facts(a,b), low=h=>{ const n=called(h); return n[0]==="#"?n:n.toLowerCase(); }, A=low(a), B=low(b), far=F.oGap>=MARK, near=F.greyGap<MARK, og=say(F.oGap,"ok");
+  let h,p,q;
+  if(a===b) return `<h3>One Colour, Twice</h3><p>Both sides are ${A}, so there is no gap to see. Change one of them.</p>`;
+  if(by==="hsl"){
+    p=`HSL puts ${A} at ${F.h[0]}% and ${B} at ${F.h[1]}%, which is ${points(F.hGap)} apart.`;
+    if(near&&far){ h="HSL Hides the Gap"; q=(F.hGap<=4?`It calls them ${F.hGap?"almost ":""}equally ${F.h[0]+F.h[1]>100?"light":"dark"}. `:"It sets the two greys close together. ")+`By eye they are further apart, and OKLCH agrees with a gap of ${og}.`; }
+    else if(!near&&!far){ h="HSL Shows a Gap That is Not There"; q=`Its two greys stand well apart. OKLCH follows the eye much better, and it finds a gap of only ${og}.`; }
+    else if(far){ h="Here HSL Shows a Gap Too"; q=`OKLCH finds a gap of ${og}. Trust that figure, because HSL ignores how the eye weighs a colour.`; }
+    else { h="Here HSL Finds Them Close Too"; q=`OKLCH finds a gap of ${og}. Trust that figure, because HSL ignores how the eye weighs a colour.`; }
+    if(F.flipped) q+=" HSL also names the wrong one as darker.";
+  } else {
+    p=`OKLCH puts ${A} at ${say(F.o[0],"ok")} and ${B} at ${say(F.o[1],"ok")}, a gap of ${og}.`;
+    h=far?"True Grey Keeps Them Apart":"Too Close in True Grey";
+    q=far?"That reaches the 0.15 mark, so the pair still reads with the colour taken out.":"That is short of the 0.15 mark, so a picture in these two could look muddy. Make one lighter or the other darker.";
+    q+=` HSL put them ${points(F.hGap)} apart.`;
+  }
+  return `<h3>${h}</h3><p>${p} ${q}</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+const TRY=["#000000","#FFFFFF","#0000FF","#FFFF00","#FF0000","#00FF00","#431A5B","#0F7B53","#D69729","#808080","#F6F1E7","#252027","#8080FF","#606000"];
+function hold(){ let m=0; const done=new Set(); ghost.style.width=readout.offsetWidth+"px";
+  for(const by of ["hsl","ok"]) for(const a of TRY) for(const b of TRY){ const w=words(a,b,by,()=>"#DDDDDD"), key=w.replace(/\d/g,"0"); if(done.has(key)) continue; done.add(key); ghost.innerHTML=w; m=Math.max(m,ghost.offsetHeight); }
+  ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+document.querySelectorAll("[data-k]").forEach(box=>{
+  const k=box.dataset.k, which=k==="a"?"first":"second";
+  box.innerHTML=`<div class="picks"><div class="swatches" role="radiogroup" aria-label="The ${which} colour">`+
+    SET.map(([n,h])=>`<label class="sw" title="${n}"><input type="radio" name="${k}" value="${h}" aria-label="${n}"><span style="background:${h}"></span></label>`).join("")+
+    `</div><label class="btn own"><i></i>Your Own<input type="color" aria-label="Pick your own ${which} colour"></label></div>`;
+  box.querySelector(".swatches").addEventListener("change",e=>{ S[k]=e.target.value; update(true); });
+  box.querySelector(".own input").addEventListener("input",e=>{ S[k]=own[k]=e.target.value.toUpperCase(); update(); });
+});
+document.querySelectorAll("[data-by]").forEach(b=>b.addEventListener("click",()=>{ S.by=b.dataset.by; update(true); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,FIRST); own.a=own.b=null; update(true); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(()=>{ update(); hold(); });
+</script>
+</body>
+</html>

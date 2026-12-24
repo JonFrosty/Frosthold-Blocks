@@ -73,7 +73,7 @@
     <div class="readout" id="readout" aria-live="polite"></div>
     <div class="readout" id="ghost" aria-hidden="true"></div>
   </div>
-  <p class="source">From the Notion Workspace Design article. Example tasks. Today is Wednesday.</p>
+  <p class="source">From the Notion Databases article. Example tasks. Today is Wednesday.</p>
 </section>
 <script>
 // Addresses of the Codex articles. A link whose value is "#" is not drawn.
@@ -219,8 +219,8 @@ function words(){
   else { h="Typed Once, Shown Where It is Needed";
     p=`${r.name} is one row in the database. It shows on ${pages}, and nothing is copied.`; }
   const q=`${v.says(S.hide?"unfinished ":"")}. It shows ${n||"none"} of the 6 rows.`;
-  const own={day:link("widgets","See iPhone Widgets"),week:link("routines","Read about Routines"),project:link("processes","Read about Processes")}[S.view];
-  const l=own+link("secondBrain","See the Second Brain")+link("cookbook","Open the Notion Cookbook");
+  const own={day:link("widgets","See iPhone Widgets"),week:link("routines","Read about Productivity"),project:link("processes","Standard Operating Procedures")}[S.view];
+  const l=own+link("secondBrain","See the Second Brain")+link("cookbook","Notion Automations");
   return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
 }
 // The box is always as tall as its longest text, so the block never changes height.

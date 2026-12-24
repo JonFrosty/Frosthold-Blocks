@@ -191,13 +191,13 @@ function words(){
     h=`The Right to Cancel Ended on ${day(R.last)}`;
     p=`The customer cancelled on ${day(R.cancel)}, which is ${days(S.c-CANCEL)} too late, so no other clock starts. If the shop never explained the right, the 14 days can stretch by up to 12 months.`;
     q=`A fault is a different matter. The customer can ask for a full refund until ${day(R.reject)}.`;
-    l=link("customerService","Read about Customer Replies")+link("website","Read about Product Pages");
+    l=link("customerService","Read about Customer Service")+link("website","Read about Product Pages");
   } else {
     const left=CANCEL-S.c;
     h=`The Refund is Due by ${day(R.refundBy)}`;
     p=`The last parcel arrived on ${day(S.a)}, so the right to cancel ends on ${day(R.last)}. The customer cancelled on ${day(R.cancel)}, ${left?`with ${days(left)} to spare`:"the last day allowed"}, and has until ${day(R.sendBy)} to send it back.`;
     q=`Proof of posting on ${day(R.back)} starts the shop’s 14 days, even before the goods are back.`;
-    l=link("customerService","Read about Customer Replies")+link("financialModel","See Where the Cost is Counted");
+    l=link("customerService","Read about Customer Service")+link("financialModel","See Where the Cost is Counted");
   }
   return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
 }

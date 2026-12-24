@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Return You Need</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --hi-text:var(--gold-light); --pay:var(--emerald-light); --pay-text:var(--emerald-lightest); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --hi-text:var(--text); --pay:var(--emerald); --pay-text:var(--emerald); } .btn.is-on{color:var(--surface);} .control .value{color:var(--text);} }
+  /* A finger may scroll the page up and down from the drawing, except on the dot and its upright line. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  svg .hi{font-weight:700;fill:var(--hi-text);}
+  .plot{fill:var(--surface);}
+  .pays{fill:var(--pay);fill-opacity:.1;}
+  .tick{stroke:var(--text-muted);stroke-opacity:.5;stroke-width:1;}
+  .curve{fill:none;stroke:var(--accent);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;}
+  .target{fill:none;stroke:var(--hi);stroke-width:2;stroke-dasharray:2 6;stroke-linecap:round;}
+  .knob{fill:var(--hi);stroke:var(--page);stroke-width:2;}
+  .grip{cursor:ew-resize;touch-action:none;fill:transparent;} .area{fill:transparent;cursor:ew-resize;}
+  /* One advert. Green when it clears the target, grey when it falls short, plain when the two are equal */
+  .ad path,.ad text{transition:stroke var(--t-mid) var(--ease),fill var(--t-mid) var(--ease);}
+  .ad .bar{fill:none;stroke-width:2;stroke:var(--text-muted);stroke-opacity:.75;} .ad .lead{fill:none;stroke-width:1;stroke:var(--text-muted);stroke-opacity:.6;}
+  .mark{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;stroke:var(--text-muted);}
+  .ad.clears .bar{stroke:var(--pay);stroke-width:3;stroke-opacity:1;} .ad.level .bar{stroke:var(--text);stroke-width:3;stroke-opacity:1;}
+  .clears .mark{stroke:var(--pay);} .level .mark{stroke:var(--text);}
+  svg .clears text{fill:var(--pay-text);font-weight:700;} svg .level text{fill:var(--text);font-weight:700;}
+  /* controls */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .share{display:grid;grid-template-columns:1fr;gap:var(--s2) var(--s4);}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;}
+  .control label{white-space:nowrap;} .value{min-width:40px;text-align:right;}
+  #rows{flex-wrap:nowrap;} #rows .btn{flex:1;padding-left:var(--s2);padding-right:var(--s2);min-width:54px;}
+  #reset{width:100%;min-width:90px;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto;} .share{grid-template-columns:1fr auto;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;} .block-guide,.readout p,.readout h3{text-wrap:pretty;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">The Return You Need</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Drag the gold dot along the curve, and watch which adverts clear the target.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Share You Keep</legend><div class="share">
+      <div class="control"><label for="keep">Share</label><input type="range" id="keep" min="20" max="80" step="1"><output class="value" id="kv" for="keep"></output></div>
+      <div class="btn-row" id="rows">
+        <button class="btn" type="button" data-keep="40">40%</button>
+        <button class="btn" type="button" data-keep="50">50%</button>
+        <button class="btn" type="button" data-keep="60">60%</button>
+        <button class="btn" type="button" data-keep="70">70%</button>
+      </div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article Paid Advertising. The top three are middle results for clothing brands. The lower two are from 73 brands that sell online.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The published results, from the article. A return is sales divided by advert spend.
+const ADS=[
+  { name:"Google", say:"Google", r:3.99 },
+  { name:"TikTok", say:"TikTok", r:2.70 },
+  { name:"Meta", say:"Meta", r:2.27 },
+  { name:"Retargeting on Meta", say:"retargeting", r:1.72 },
+  { name:"Cold Adverts on Meta", say:"cold adverts", r:1.48 }
+];
+const LO=20, HI=80, BOTTOM=1, TOP=5, FIRST=40, IN=14;   // IN keeps the dot inside the graph at both ends
+let keep=FIRST;
+
+// The one sum. Take 1 and divide it by the share you keep.
+const need=k=>100/k;
+// The results are published to two decimals, so the target is compared at two decimals as well.
+const cents=v=>Math.round(v*100);
+const state=(ad,k)=>{ const d=cents(ad.r)-cents(need(k)); return d>0?"clears":d<0?"short":"level"; };
+
+const nb="\u00A0", $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f=v=>(+v).toFixed(1);
+const MARK={ clears:"M-6 0l4 5 8-10", short:"M-5-5l10 10M5-5l-10 10", level:"M-6-3h12M-6 3h12" }, WORD={ clears:"Clears", short:"Short", level:"Even" };
+let W=0, G, el={};
+
+/* ---------- Layout ---------- */
+function build(){
+  if(stage.clientWidth<120) return;                     // not laid out yet, and the observer calls again
+  W=stage.clientWidth; const wide=W>=520, m=wide?16:12, side=wide?234:44;
+  const P={x:m+40,y:wide?74:82,h:wide?272:300}; P.w=W-m-side-P.x;
+  const base=P.y+P.h, list=base+72, H=wide?base+54:list+ADS.length*27-6;
+  const X=k=>P.x+IN+(k-LO)/(HI-LO)*(P.w-2*IN), Y=r=>base-(r-BOTTOM)/(TOP-BOTTOM)*P.h;
+  G={P,X,Y,base,wide};
+  let line=""; for(let k=LO;k<=HI;k+=.5) line+=(k>LO?"L":"M")+f(X(k))+" "+f(Y(need(k)));
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A curve that falls from left to right. It shows the return an advert needs to break even, for each share of a sale you keep. Five level lines show published results. A line above the gold target clears it.">
+  <clipPath id="cp"><rect x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8"/></clipPath>`;
+  // the key
+  const key=(x,k,t)=>`<g class="${k}" transform="translate(${x} 24)"><path class="mark" d="${MARK[k]}"/><text x="14" y="5">${t}</text></g>`;
+  s+=`<path class="curve" d="M${m+2} 24h20"/><text class="head" x="${m+30}" y="29">The Return You Need</text>`;
+  if(wide) s+=key(m+212,"clears","Clears")+key(m+302,"short","Falls Short")+key(m+422,"level","Breaks Even");
+  s+=`<text x="${m}" y="${P.y-18}">${wide?"Return, or Sales for Each £"+nb+"1 of Adverts":"Sales for Each £"+nb+"1 of Adverts"}</text>`;
+  // the graph
+  s+=`<rect class="plot" x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}" rx="8"/><path class="pays" clip-path="url(#cp)" d="${line}H${P.x+P.w}V${P.y}Z"/>`;
+  for(let r=BOTTOM;r<=TOP;r++) s+=`<path class="tick" d="M${P.x-5} ${f(Y(r))}h5"/><text class="ry" data-y="${Y(r)}" x="${P.x-9}" y="${f(Y(r)+5)}" text-anchor="end">${r}</text>`;
+  for(let k=LO;k<=HI;k+=wide?10:20) s+=`<path class="tick" d="M${f(X(k))} ${base}v5"/><text class="kx" data-x="${X(k)}" x="${f(X(k))}" y="${base+22}" text-anchor="middle">${k}%</text>`;
+  s+=`<text x="${f(P.x+P.w/2)}" y="${base+46}" text-anchor="middle">Share of Each Sale You Keep</text>`;
+  s+=`<text class="head" x="${P.x+P.w-12}" y="${P.y+30}" text-anchor="end">${wide?"Above the Curve Pays":"Above Pays"}</text><text x="${P.x+P.w-12}" y="${P.y+53}" text-anchor="end">${wide?"Below It Loses":"Below Loses"}</text>`;
+  // the five results. The two lowest are close, so their words stand a little apart from their lines
+  ADS.forEach((a,i)=>{ const y=Y(a.r), x=P.x+P.w, ly=y+(a.r===1.72?-1:a.r===1.48?1:0)*Math.max(0,(20-.24*P.h/(TOP-BOTTOM))/2), v=a.r.toFixed(2), l=list+i*27;
+    s+=`<g class="ad" id="ad${i}"><path class="bar" d="M${P.x} ${f(y)}H${f(x)}"/>`;
+    s+= wide?`<path class="lead" d="M${f(x)} ${f(y)}l12 ${f(ly-y)}"/><path class="mark" transform="translate(${f(x+24)} ${f(ly)})"/><text x="${f(x+38)}" y="${f(ly+5)}">${v}</text><text x="${f(x+78)}" y="${f(ly+5)}">${a.name}</text>`
+            :`<text x="${f(x+8)}" y="${f(ly+5)}">${v}</text><text x="${m}" y="${l+5}">${v}</text><text x="${m+40}" y="${l+5}">${a.name}</text><text class="word" x="${W-m}" y="${l+5}" text-anchor="end"></text>`;
+    s+=`</g>`; });
+  // the curve, the target and the dot
+  s+=`<path class="curve" d="${line}"/><path class="target" id="target"/><circle class="knob" id="knob" r="10"/>
+  <text class="hi" id="ny" x="${P.x-9}" text-anchor="end"></text><text class="hi" id="nx" y="${base+22}" text-anchor="middle"></text>
+  <rect class="area" x="${P.x}" y="${P.y}" width="${P.w}" height="${P.h}"/><rect class="grip" id="grip" y="${P.y}" width="44" height="${P.h}"/>`;
+  stage.innerHTML=s+"</svg>"; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  update(); hold();
+}
+
+/* ---------- Drawing ---------- */
+function update(){
+  const {P,X,Y,base}=G, x=X(keep), y=Y(need(keep));
+  el.target.setAttribute("d",`M${P.x+1} ${f(y)}H${f(P.x+P.w)}M${f(x)} ${base-1}V${f(y+12)}`);
+  el.knob.setAttribute("cx",f(x)); el.knob.setAttribute("cy",f(y)); el.grip.setAttribute("x",f(x-22));
+  el.ny.setAttribute("y",f(y+5)); el.ny.textContent=need(keep).toFixed(2);
+  el.nx.setAttribute("x",f(x)); el.nx.textContent=keep+"%";
+  // a plain figure on an axis steps aside for the gold one
+  stage.querySelectorAll(".ry").forEach(t=>t.style.display=Math.abs(t.dataset.y-y)<19?"none":"");
+  stage.querySelectorAll(".kx").forEach(t=>t.style.display=Math.abs(t.dataset.x-x)<38?"none":"");
+  ADS.forEach((a,i)=>{ const g=el["ad"+i], k=state(a,keep); g.setAttribute("class","ad "+k);
+    const mk=g.querySelector(".mark"), w=g.querySelector(".word"); if(mk) mk.setAttribute("d",MARK[k]); if(w) w.textContent=WORD[k]; });
+  $("keep").value=keep; $("kv").textContent=keep+"%"; $("keep").setAttribute("aria-valuetext",`${keep}%, a return of ${need(keep).toFixed(2)}`);
+  document.querySelectorAll("[data-keep]").forEach(b=>{ const on=+b.dataset.keep===keep; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  const w=words(keep); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+const COUNT=["None","One","Two","Three","Four"];
+const cap=t=>t[0].toUpperCase()+t.slice(1), join=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+function words(k){
+  const by=s=>ADS.filter(a=>state(a,k)===s), up=by("clears"), even=by("level"), low=by("short");
+  const one=a=>a.length===1&&a[0].say!=="cold adverts", n=need(k), v=n.toFixed(2), exact=Math.abs(n*100-Math.round(n*100))<1e-9;
+  const h=even.length?`${cap(even[0].say)} Only Just Breaks Even`:up.length===5?"All Five Clear the Target":`${COUNT[up.length]} of the Five Clear${up.length<2?"s":""} the Target`;
+  const p=`You keep ${k}% of each sale, so £${nb}1 of adverts has to bring in ${exact?"":"about "}£${nb}${v} of sales to break even. That is 1 divided by 0.${k}.`;
+  const q=[ up.length===5?"All five results clear it.":up.length?`${cap(join(up.map(a=>a.say)))} ${one(up)?"clears":"clear"} it.`:"",
+    even.length?`${cap(even[0].say)} matches it.`:"",
+    low.length===5?"All five results fall short of it.":low.length?`${cap(join(low.map(a=>a.say)))} ${one(low)?"falls":"fall"} short.`:"" ].filter(Boolean).join(" ");
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p><p class="muted">The top three come from established brands, so a new shop will probably do worse. Only the first order counts.</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(let k=LO;k<=HI;k++){ ghost.innerHTML=words(k); m=Math.max(m,ghost.offsetHeight); }
+  ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const set=v=>{ v=clamp(Math.round(v),LO,HI); if(v!==keep){ keep=v; update(); } };
+let off=null;
+const at=e=>LO+(e.clientX-stage.getBoundingClientRect().left-G.P.x-IN)/(G.P.w-2*IN)*(HI-LO);
+// The dot keeps its place under the hand. A press elsewhere on the graph brings the dot to it.
+stage.addEventListener("pointerdown",e=>{ if(e.button||!e.target.matches(".grip,.area")) return; stage.setPointerCapture(e.pointerId);
+  off=e.target.matches(".grip")?at(e)-keep:0; set(at(e)-off); });
+stage.addEventListener("pointermove",e=>{ if(off!==null) set(at(e)-off); });
+for(const t of ["pointerup","pointercancel","lostpointercapture"]) stage.addEventListener(t,()=>{ off=null; });
+stage.addEventListener("touchstart",e=>{ if(e.target.closest(".grip")) e.preventDefault(); },{passive:false});
+$("keep").addEventListener("input",e=>set(+e.target.value));
+document.querySelectorAll("[data-keep]").forEach(b=>b.addEventListener("click",()=>set(+b.dataset.keep)));
+$("reset").addEventListener("click",()=>set(FIRST));
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>
