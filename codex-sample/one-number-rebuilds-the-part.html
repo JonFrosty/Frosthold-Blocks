@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Number Rebuilds the Part</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --go:var(--emerald-light); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --go:var(--emerald); } }
+  /* Nothing is dragged on the drawing, so a finger may scroll the page from it. */
+  .stage{touch-action:auto;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  .panel{fill:var(--surface);} .floor{fill:var(--surface-raised);}
+  .rule{stroke:var(--page);stroke-width:2;}
+  .wall{transition:x var(--t-mid) var(--ease),y var(--t-mid) var(--ease),width var(--t-mid) var(--ease),height var(--t-mid) var(--ease);}
+  .still .wall{transition:none;}
+  .ok{fill:var(--accent);} .set{fill:var(--hi);} .old{fill:var(--error);}
+  .dim{stroke:var(--text);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+  .ext{stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1;fill:none;}
+  .tick,.cross{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;} .tick{stroke:var(--go);} .cross{stroke:var(--error);}
+  .picked{fill:none;stroke:var(--hi);stroke-width:2;}
+  /* controls. The two sliders sit one above the other until all of them fit in one row */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .stack{display:grid;gap:var(--s2);}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;}
+  .control label{min-width:102px;} .control .value{min-width:62px;text-align:right;}
+  .btn{width:100%;white-space:nowrap;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr auto auto;} #reset{min-width:80px;} }
+  @media (min-width:1040px){ .stack{grid-auto-flow:column;grid-auto-columns:1fr;gap:var(--s2) var(--s4);} .control label{min-width:0;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">One Number Rebuilds the Part</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Make the wall thicker, then switch to typed sizes and watch what fails to follow.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Box</legend><div class="stack">
+      <div class="control"><label for="wall">Wall</label><input type="range" id="wall" min="2" max="6" step="1"><output class="value" id="wv" for="wall"></output></div>
+      <div class="control"><label for="outside">Outside Width</label><input type="range" id="outside" min="30" max="50" step="5"><output class="value" id="ov" for="outside"></output></div>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Sketches</legend><div class="stack">
+      <button class="btn" type="button" data-mode="named">Named Sizes</button>
+      <button class="btn" type="button" data-mode="typed">Typed Sizes</button>
+    </div></fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From Fusion 360, with wall steps from 3D Printing. The size of the box is an example.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// All sizes are in mm. The wall moves in whole printed lines of 0.45. The box starts with walls of 1.8.
+// With typed sizes the reader's change reaches the left wall only, and every other number keeps its first value.
+const LINE=.45, START={ lines:4, out:40, mode:"named" }, WALL0=START.lines*LINE, IN0=START.out-2*WALL0;
+const DEEP=34, TALL=14, MOST=50, INNER=5;                           // example sizes of the box, and its dividers
+const NAMES=["Left Wall","Right Wall","Back Wall","Front Wall","Floor",...Array.from({length:INNER},(_,i)=>`Divider ${i+1}`)];
+const S={...START};
+const nb="\u00A0", num=v=>String(+v.toFixed(2)), mm=v=>num(v)+nb+"mm";
+function model(){
+  const wall=S.lines*LINE, named=S.mode==="named", walls=NAMES.map((n,i)=>named||i===0?wall:WALL0);
+  const real=S.out-walls[0]-walls[1], says=named?S.out-2*wall:IN0;
+  return { wall, named, walls, real, says, late:walls.filter(w=>Math.abs(w-wall)>1e-9).length, stale:Math.abs(real-says)>1e-9 };
+}
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+let W=0, G, el={};
+const f=v=>+v.toFixed(2);
+
+/* ---------- Layout ---------- */
+const ROW=24, HEAD=26;
+function build(){
+  W=stage.clientWidth; const m=14, form=W>=900?"wide":W>=460?"two":"one";
+  const TWO=6.6, gap=24, lw=form==="wide"?256:form==="two"?Math.max(256,Math.min(400,W-2*m-gap-MOST*TWO)):W-2*m, listH=HEAD+2*ROW+8+HEAD+8+(NAMES.length+2)*ROW+8;
+  const room=form==="wide"?(W-lw-2*m-60)/2:form==="two"?W-lw-2*m-gap:W-2*m;
+  const k=Math.min(room/MOST,form==="wide"?10:TWO), top=m+HEAD+(form==="one"?ROW:0), plan={ y:top, cx:m+room/2 }, dimY=top+DEEP*k+16;
+  const cut=form==="wide"?{ y:top, cx:m+room+30+room/2 }:{ y:dimY+18+HEAD+8, cx:plan.cx };
+  const viewsH=form==="wide"?dimY+m+12:cut.y+TALL*k+m;
+  const list=form==="one"?{ x:m, y:viewsH+4 }:{ x:W-m-lw, y:m }, H=Math.ceil(Math.max(viewsH,list.y+listH+m));
+  G={ k, plan, cut, dimY, list, lw, one:form==="one" };
+  const wall=(id)=>`<rect class="wall" id="${id}"/>`, left=plan.cx-MOST*k/2, left2=cut.cx-MOST*k/2;
+  // on a wide page the space under the side view holds the key to the colours
+  const key=form!=="wide"?"":[["set","The number you set"],["ok","A wall that matches it"],["old","A wall with the old number"]].map(([c,t],i)=>{ const y=cut.y+TALL*k+HEAD+28+i*28; return `<rect class="${c}" x="${left2}" y="${y-6}" width="12" height="12" rx="3"/><text x="${left2+22}" y="${y+5}">${t}</text>`; }).join("");
+  stage.innerHTML=`<svg class="still" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="An open box with five dividers, seen from above and cut across to show it from the side, beside a list of the size that each sketch holds.">
+  <text class="head" x="${left}" y="${plan.y-11-(form==="one"?ROW:0)}">Seen from Above</text><g id="sign"></g>
+  <rect class="floor wall" id="base"/>${NAMES.map((n,i)=>i===4?"":wall("p"+i)).join("")}
+  <path class="ext" id="oe"/><path class="dim" id="od"/><rect id="ob" fill="var(--page)" height="20" y="${G.dimY-10}"/><text class="head" id="ot" x="${plan.cx}" y="${G.dimY+5}" text-anchor="middle"></text>
+  <text class="head" x="${left2}" y="${cut.y-11}">Cut Across, from the Side</text>
+  <rect class="floor wall" id="back"/>${wall("c4")}${wall("c0")}${wall("c1")}
+  <path class="dim" id="id"/><text class="head" id="it" x="${cut.cx}" text-anchor="middle"></text>
+  ${key}<g id="list"></g></svg>`;
+  G.signX=left+MOST*k;
+  el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  // a new drawing appears in place, and only the reader's own changes move
+  update(); hold(); const svg=stage.firstElementChild; svg.getBoundingClientRect(); getComputedStyle(el.p0).x; svg.classList.remove("still");
+}
+
+/* ---------- Drawing ---------- */
+const set=(e,x,y,w,h)=>{ for(const [a,v] of [["x",x],["y",y],["width",w],["height",h]]) e.setAttribute(a,f(v)); };
+const arrows=(a,b,y)=>`M${f(a+1)} ${f(y)}H${f(b-1)}M${f(a+6)} ${f(y-4)}l-5 4l5 4M${f(b-6)} ${f(y-4)}l5 4l-5 4`;
+const mark=(good,x,y)=>good?`<path class="tick" d="M${x} ${y}l4 4l7 -8"/>`:`<path class="cross" d="M${x+1} ${y-4}l8 8m0 -8l-8 8"/>`;
+function update(){
+  const M=model(), {k,plan,cut,dimY,list,lw}=G, o=S.out*k, kind=i=>!M.named&&i===0?"set":Math.abs(M.walls[i]-M.wall)>1e-9?"old":"ok";
+  const t=M.walls.map(w=>w*k), x=plan.cx-o/2, y=plan.y, D=DEEP*k, wide=o-t[0]-t[1];
+  // seen from above. The dividers share the space between the back and the front evenly
+  set(el.base,x,y,o,D); set(el.p0,x,y,t[0],D); set(el.p1,x+o-t[1],y,t[1],D); set(el.p2,x+t[0]-.5,y,wide+1,t[2]); set(el.p3,x+t[0]-.5,y+D-t[3],wide+1,t[3]);
+  const slot=(D-t[2]-t[3]-t.slice(5).reduce((a,b)=>a+b,0))/(INNER+1); let at=y+t[2];
+  for(let i=5;i<5+INNER;i++){ at+=slot; set(el["p"+i],x+t[0]-.5,at,wide+1,t[i]); at+=t[i]; }
+  el.oe.setAttribute("d",`M${f(x)} ${f(y+D+3)}V${dimY+6}M${f(x+o)} ${f(y+D+3)}V${dimY+6}`); el.od.setAttribute("d",arrows(x,x+o,dimY));
+  el.ot.textContent=mm(S.out)+" outside"; const tw=el.ot.getComputedTextLength()+14; el.ob.setAttribute("width",f(tw)); el.ob.setAttribute("x",f(plan.cx-tw/2));
+  // cut across
+  const cx=cut.cx-o/2, cy=cut.y, H=TALL*k, mid=cy+(H-t[4])/2;
+  set(el.back,cx,cy,o,H); set(el.c4,cx+t[0]-.5,cy+H-t[4],wide+1,t[4]); set(el.c0,cx,cy,t[0],H); set(el.c1,cx+o-t[1],cy,t[1],H);
+  el.id.setAttribute("d",arrows(cx+t[0]+2,cx+o-t[1]-2,mid+10)); el.it.setAttribute("x",f(cx+t[0]+wide/2)); el.it.setAttribute("y",f(mid)); el.it.textContent=mm(M.real)+" inside";
+  NAMES.forEach((n,i)=>["p","c"].forEach(v=>{ const e=el[v+i]; if(e) e.setAttribute("class","wall "+kind(i)); }));
+  // how many walls agree
+  const say=M.late?`${M.late} Walls to Fix`:"All 10 Walls Match";
+  const at0=G.signX-MOST*k, base=f(plan.y-11);
+  el.sign.innerHTML=`<text class="head" x="${f(G.one?at0+19:G.signX)}" y="${base}"${G.one?"":' text-anchor="end"'}>${say}</text>`;
+  el.sign.innerHTML+=mark(!M.late,f(G.one?at0:G.signX-el.sign.firstChild.getComputedTextLength()-19),f(plan.y-16));
+  // the list
+  const L=list.x, R=L+lw, c2=L+lw*.6; let Y=list.y, s="";
+  const text=(x,y,t,c="",e="")=>`<text x="${f(x)}" y="${f(y)}"${c&&` class="${c}"`}${e&&` text-anchor="${e}"`}>${t}</text>`;
+  s+=text(L,Y+15,"Named Sizes","head"); Y+=HEAD; s+=`<rect class="panel" x="${L}" y="${Y}" width="${lw}" height="${2*ROW+8}" rx="8"/>`;
+  if(M.named){ s+=`<rect class="picked" x="${L+1}" y="${Y+1}" width="${lw-2}" height="${ROW+4}" rx="7"/>`;
+    [["wall",M.wall],["outside",S.out]].forEach(([n,v],i)=>{ const b=Y+21+i*(ROW+2); s+=text(L+12,b,n,"head")+text(R-10,b,mm(v),"head","end"); }); }
+  else s+=text(L+12,Y+22,"None.")+text(L+12,Y+22+ROW,"Each number stands alone.");
+  Y+=2*ROW+8+8+HEAD; s+=text(L,Y-11,"What Each Sketch Says","head");
+  s+=`<rect class="panel" x="${L}" y="${Y}" width="${lw}" height="${(NAMES.length+2)*ROW+8}" rx="8"/>`;
+  NAMES.forEach((n,i)=>{ const b=Y+4+ROW*i, c=kind(i); if(i) s+=`<path class="rule" d="M${L} ${b}h${lw}"/>`;
+    s+=mark(c!=="old",L+10,b+12)+`<rect class="${c}" x="${L+27}" y="${b+6}" width="12" height="12" rx="3"/>`+text(L+45,b+17,n,"head")+text(c2,b+17,M.named?"wall":lw<256?"":"typed","","middle")+text(R-10,b+17,mm(M.walls[i]),"head","end"); });
+  const b=Y+4+ROW*NAMES.length; s+=`<path class="rule" d="M${L} ${b}h${lw}"/>`+mark(!M.stale,L+10,b+12)+text(L+27,b+17,"Inside Width","head")+text(R-10,b+17,mm(M.says),"head","end");
+  s+=text(L+27,b+ROW+15,M.named?"outside \u2212 2 \u00D7 wall":M.stale?`typed, but it is ${mm(M.real)}`:"typed");
+  el.list.innerHTML=s;
+  $("wall").value=S.lines; $("wv").textContent=mm(M.wall); $("wall").setAttribute("aria-valuetext",mm(M.wall));
+  $("outside").value=S.out; $("ov").textContent=mm(S.out); $("outside").setAttribute("aria-valuetext",mm(S.out));
+  document.querySelectorAll("[data-mode]").forEach(e=>{ const on=e.dataset.mode===S.mode; e.classList.toggle("is-on",on); e.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+function words(){
+  const M=model(), a=S.lines!==START.lines, b=S.out!==START.out; let h,p,r;
+  if(M.named){
+    r=`The inside width is the outside width less two walls, ${num(S.out)} less ${num(2*M.wall)}, so ${mm(M.says)}.`;
+    if(a){ h="One Change, and All Ten Follow"; p=`You set wall to ${mm(M.wall)} once. All ten sketches say wall, so all ten changed.`; }
+    else if(b){ h="The Inside Width Follows"; p=`You set outside to ${mm(S.out)}. The walls keep their ${mm(WALL0)}, and nothing needs fixing.`; }
+    else { h="Ten Walls, One Number"; p=`All ten sketches say wall, and wall is set to ${mm(WALL0)} in one place.`; }
+  } else {
+    r=`The inside width was typed too. It says ${mm(IN0)}, but the box measures ${mm(M.real)}.`;
+    if(a){ h="Nine Walls Still to Fix"; p=`You typed ${mm(M.wall)} into the left wall. Nine more sketches still need it by hand.`; }
+    else if(b){ h="The Inside Width Did Not Follow"; p=`You typed ${mm(S.out)} for the outside width. The walls still match, but not the inside.`; }
+    else { h="It Looks the Same, for Now"; p=`The number ${num(WALL0)} is typed into ten sketches. The box looks no different.`; r="The difference only shows when something changes. Move the wall and see."; }
+  }
+  return `<h3>${h}</h3><p>${p}</p><p>${r}</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(S.mode of ["named","typed"]) for(S.lines=2;S.lines<=6;S.lines++) for(S.out=30;S.out<=50;S.out+=5){ ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+$("wall").addEventListener("input",e=>{ S.lines=+e.target.value; update(); });
+$("outside").addEventListener("input",e=>{ S.out=+e.target.value; update(); });
+document.querySelectorAll("[data-mode]").forEach(b=>b.addEventListener("click",()=>{ S.mode=b.dataset.mode; update(); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(()=>{ update(); hold(); });
+</script>
+</body>
+</html>

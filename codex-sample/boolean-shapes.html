@@ -231,7 +231,7 @@ function words(st,n){
     h=apart?"No Shared Part, No Hole":"The Shared Part Becomes a Hole"; p=apart?"The two shapes do not overlap, so both stay whole. Drag them together.":"Where both shapes cover the same place, the background shows through."; q=colour; }
   else { h=apart?"Nothing to Divide":"Every Overlap Becomes its Own Piece"; p=apart?"The shapes do not overlap, so they stay as 2 pieces. Drag them together.":`There are now ${n} pieces. The shared one keeps the colour of the upper shape.`;
     q="Divide has no Compound version. It always cuts for good."; }
-  const l=link("drawing","Drawing & Images")+link("merch","Merch Artwork Design")+(S.op==="divide"?link("animation","2D Cartoon Animation"):link("brand","Brand Guidelines"));
+  const l=link("drawing","Drawing Fundamentals")+link("merch","Garment Artwork")+(S.op==="divide"?link("animation","2D Cartoon Animation"):link("brand","Brand Guidelines"));
   return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
 }
 // The box is always as tall as its longest text, so the block never changes height.

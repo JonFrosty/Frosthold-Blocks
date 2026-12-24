@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real Gap or Luck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --hitext:var(--gold-light); --luck:var(--purple); --clear:var(--emerald-lightest); --clearfill:var(--emerald); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --hitext:var(--text); --luck:var(--purple-lightest); --clear:var(--emerald-dark); --clearfill:var(--emerald-lightest); } }
+  /* A finger may scroll the page from the drawing, except on the two gold handles. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);} svg .hi{font-weight:700;fill:var(--hitext);}
+  svg .luckt{font-weight:700;fill:var(--text);} svg .cleart{font-weight:700;fill:var(--clear);}
+  .luck{fill:var(--luck);} .edge{stroke:var(--accent);stroke-width:2;fill:none;stroke-linejoin:round;}
+  .clear{fill:var(--clearfill);fill-opacity:.14;}
+  .axis{stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1;fill:none;} .grid{stroke:var(--text-muted);stroke-opacity:.16;stroke-width:1;fill:none;}
+  .half{stroke:var(--text);stroke-width:2;fill:none;}
+  .dimm{stroke:var(--accent);stroke-width:2;fill:none;} .dimg{stroke:var(--hi);stroke-width:2;fill:none;} .drop{stroke:var(--hi);stroke-width:1.5;stroke-dasharray:3 4;fill:none;}
+  .pt{fill:var(--accent);stroke:var(--page);stroke-width:1.5;}
+  .knob{fill:var(--hi);stroke:var(--page);stroke-width:2;} .grab{fill:transparent;}
+  .grip{touch-action:none;} [data-g=gap]{cursor:ew-resize;} [data-g=both]{cursor:move;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;} .control .value{min-width:76px;white-space:nowrap;text-align:right;}
+  #reset{min-width:90px;width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr 1fr auto;} }
+  /* Up to 879 px, which covers Notion's 704 px and a phone, the name and value sit above the slider, which then has the whole width. It keeps a 40 px touch height */
+  @media (max-width:879px){
+    .control{display:grid;grid-template-columns:1fr auto;gap:0;height:40px;} .control input{grid-area:2/1/3/3;width:100%;margin:-8px 0 -12px;} .control label,.control .value{position:relative;z-index:1;pointer-events:none;}
+    .control input:focus-visible{outline:none;} .control:has(input:focus-visible){outline:2px solid var(--focus);outline-offset:4px;border-radius:5px;}
+  }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Real Gap or Luck</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Ask more people, then change the gap, and watch when the answer leaves the purple.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Survey</legend>
+      <div class="control"><label for="people">People Asked</label><input type="range" id="people" min="0" step="1"><output class="value" id="pv" for="people"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Answer</legend>
+      <div class="control"><label for="gap">Gap from 50%</label><input type="range" id="gap" min="0" max="20" step="1"><output class="value" id="gv" for="gap"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article Market Research. The survey is an example, and the margins are for a random sample at 95% confidence.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The standard sum for a random sample at 95% confidence, where the answer is near half, in points.
+const margin=n=>1.96*Math.sqrt(.25/n)*100;
+// One answer is held against a fixed 50% line, so one margin is right. The band sits round the line,
+// because it shows what luck could do to a true even split. Two separate surveys would need a wider sum.
+const HALF=50, TABLE=[112,330,1200,4000];                            // the four groups in the article's table
+// The slider steps. Sizes whose margin rounds to a whole number are left out, so a gap never looks equal to its margin.
+const SIZES=[50,60,70,75,90,100,112,130,140,160,180,200,220,250,300,330,400,450,500,550,700,800,900,1000,1200,1400,1600,1800,2000,2200,2600,3000,3500,4000];
+const START={ i:SIZES.indexOf(112), g:6 }, S={...START}, GMAX=20, NMAX=4000;
+const nb="\u00A0", thin="\u202F", num=n=>String(n).replace(/\B(?=(\d{3})+$)/g,thin);
+const pts=(g,T)=>`${g}${nb}${T?"P":"p"}oint${+g===1?"":"s"}`;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f=v=>v.toFixed(1);
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+let W=0, AX, PX, PY, drag=null;
+
+/* ---------- Drawing ---------- */
+function draw(){
+  W=stage.clientWidth; if(W<200) return; const wide=W>=520, big=W>=900, m=wide?20:14, n=SIZES[S.i], M=margin(n), out=S.g>M;
+  // the line of answers, from 34% to 72%
+  const LO=34, HI=72; AX=(W-2*m)/(HI-LO); const X=p=>m+(p-LO)*AX, x0=X(HALF), xa=X(HALF+S.g), yB=40, hB=big?50:40, yL=yB+hB, yD=yL+38;
+  // the curve
+  const L=m+30, R=W-m-(wide?14:10), T=yD+(wide?70:72), PH=W>=1150?230:big?200:wide?182:210, B=T+PH, H=B+(wide?52:54);
+  const NX=v=>L+v/NMAX*(R-L), GY=g=>B-g/GMAX*PH; PX=(R-L)/NMAX; PY=PH/GMAX;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Two drawings. The first is a line of answers with a purple band round 50%, which is as far as luck can reach, and a gold mark for your answer. The second is a curve of the margin, which falls fast at first and then hardly at all as more people are asked.">`;
+  s+=`<rect class="clear" x="${m}" y="${yB}" width="${W-2*m}" height="${hB}" rx="6"/>`;
+  s+=`<rect class="luck" x="${f(X(HALF-M))}" y="${yB}" width="${f(2*M*AX)}" height="${hB}"/><path class="edge" d="M${f(X(HALF-M))} ${yB}v${hB}M${f(X(HALF+M))} ${yB}v${hB}"/>`;
+  s+=`<path class="axis" d="M${m} ${yL+.5}H${W-m}"/>`;
+  for(let p=35;p<=70;p+=5){ s+=`<path class="axis" d="M${f(X(p))} ${yL}v${p%10?4:7}"/>`; if(p%10===0) s+=`<text x="${f(X(p))}" y="${yL+23}" text-anchor="middle">${p}%</text>`; }
+  s+=`<path class="half" d="M${f(x0)} ${yB-6}V${yL}"/><text class="head" x="${f(x0-8)}" y="${yB-10}" text-anchor="end">Even Split</text>`;
+  const label=wide?`Your Answer, ${HALF+S.g}%`:`You, ${HALF+S.g}%`, lw=wide?138:64;
+  s+=`<text class="hi" x="${f(Math.min(xa+(S.g?-2:8),W-m-lw))}" y="${yB-10}">${label}</text>`;
+  // the two lengths to compare, each drawn from the 50% line
+  s+=`<path class="dimm" d="M${f(x0)} ${yD}H${f(X(HALF-M))}m0 -5v10"/><text x="${f(x0-8)}" y="${yD+22}" text-anchor="end">Margin, ${wide?pts(M.toFixed(1),1):M.toFixed(1)}</text>`;
+  if(S.g) s+=`<path class="dimg" d="M${f(x0)} ${yD}H${f(xa)}m0 -5v10"/>`;
+  s+=`<path class="half" d="M${f(x0)} ${yD-6}v12"/>`;
+  s+=`<text x="${f(x0+8)}" y="${yD+22}">${S.g?`Gap, ${wide?pts(S.g,1):S.g}`:"No Gap"}</text>`;
+  s+=`<g class="grip" data-g="gap"><path class="dimg" d="M${f(xa)} ${yB-4}V${yL}"/><circle class="knob" cx="${f(xa)}" cy="${yB+hB/2}" r="11"/><rect class="grab" x="${f(xa-22)}" y="${yB+hB/2-22}" width="44" height="44"/></g>`;
+  // the curve of the margin
+  s+=`<text class="head" x="${m}" y="${T-18}">${wide?"The Margin for Each Size of Group, in Points":"The Margin, in Points"}</text>`;
+  let c=""; for(let k=0;k<=160;k++){ const v=50*Math.pow(NMAX/50,k/160); c+=`${k?"L":"M"}${f(NX(v))} ${f(GY(margin(v)))}`; }
+  s+=`<rect class="clear" x="${f(NX(50))}" y="${T}" width="${f(NX(NMAX)-NX(50))}" height="${PH}"/>`;
+  s+=`<path fill="var(--page)" d="${c}V${B}H${f(NX(50))}Z"/><path class="luck" d="${c}V${B}H${f(NX(50))}Z"/>`;
+  for(let g=0;g<=GMAX;g+=5) s+=`<path class="${g?"grid":"axis"}" d="M${L} ${f(GY(g)+.5)}H${f(R)}"/><text x="${L-13}" y="${f(GY(g)+5)}" text-anchor="end">${g}</text>`;
+  for(let v=0;v<=NMAX;v+=1000) s+=`<path class="axis" d="M${f(NX(v))} ${B}v5"/><text x="${f(NX(v))}" y="${B+24}" text-anchor="middle">${num(v)}</text>`;
+  s+=`<text x="${f((L+R)/2)}" y="${B+44}" text-anchor="middle">People Asked</text><path class="edge" d="${c}"/>`;
+  // words give way to the gold handle, so nothing is ever covered
+  const kx=NX(n), ky=GY(S.g), hit=(x,y,w)=>kx>x-16&&kx<x+w+16&&ky>y-28&&ky<y+18||S.g>0&&kx>x-4&&kx<x+w+4&&ky<y;
+  const say=(cls,t,w,spots)=>{ const p=spots.find(q=>!hit(q[0],q[1],w)); if(p) s+=`<text class="${cls}" x="${f(p[0])}" y="${f(p[1])}">${t}</text>`; };
+  const lx=v=>[NX(v),B-7], top=T+28;
+  say("luckt","Could Be Luck",102,wide?[lx(230),lx(480),lx(700),lx(1000)]:[lx(200),lx(420)]);
+  say("cleart","Larger Than the Margin",172,[[R-182,top],[R-182,top+40],[R-182-(wide?210:36),top],[R-182-(wide?210:36),top+40]]);
+  for(const v of TABLE){ const x=NX(v), y=GY(margin(v)), t=margin(v).toFixed(1)+(wide?` for ${num(v)}`:""), w=t.length*7.6;
+    s+=`<circle class="pt" cx="${f(x)}" cy="${f(y)}" r="5"/>`;
+    say("",t,w,[v===NMAX?[x-w+4,y-14]:v===1200?[x-6,y-14]:[x+16,y-4]]); }
+  if(S.g) s+=`<path class="drop" d="M${f(kx)} ${B}V${f(ky)}"/>`;
+  s+=`<g class="grip" data-g="both"><circle class="knob" cx="${f(kx)}" cy="${f(ky)}" r="10"/><rect class="grab" x="${f(kx-22)}" y="${f(ky-22)}" width="44" height="44"/></g>`;
+  stage.innerHTML=s+"</svg>";
+}
+function update(){
+  draw(); const n=SIZES[S.i], p=$("people"), g=$("gap");
+  p.value=S.i; $("pv").textContent=num(n); p.setAttribute("aria-valuetext",n+" people");
+  g.value=S.g; $("gv").textContent=pts(S.g,1); g.setAttribute("aria-valuetext",pts(S.g));
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+function words(){
+  const n=SIZES[S.i], M=margin(n), g=S.g, out=g>M, need=Math.floor((98/g)**2)+1;   // the first whole number of people whose margin is under the gap
+  const p= !g ? `You asked ${num(n)} people and the answer is an even split. Luck alone can move that by about ${pts(M.toFixed(1))}.`
+    : `You asked ${num(n)} people and ${HALF+g}% said yes. Luck alone can move that by about ${pts(M.toFixed(1))}.`;
+  const q= !g ? "There is no gap to explain yet."
+    : need<=SIZES[0] ? `A gap of ${pts(g)} clears the margin at every size shown here.`
+    : need>NMAX ? `A gap of ${pts(g)} needs ${num(need)} people, more than this diagram shows.`
+    : `A gap of ${pts(g)} clears the margin from ${num(need)} people upwards.`;
+  return `<h3>${out?"Larger Than the Margin":"Could Be Luck"}</h3><p>${p} ${q}</p><p class="muted">Online panels are not truly random, so this is the least the error could be. A change between two separate surveys needs a wider margin than this one.</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(let i=0;i<SIZES.length;i++) for(let g=0;g<=GMAX;g++){ S.i=i; S.g=g; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+// The stage keeps the pointer, because the drawing inside it is drawn again at every step.
+const near=v=>SIZES.reduce((b,n,i)=>Math.abs(n-v)<Math.abs(SIZES[b]-v)?i:b,0);
+stage.addEventListener("pointerdown",e=>{ const g=e.target.closest(".grip"); if(!g) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); drag={ g:g.dataset.g, x:e.clientX, y:e.clientY, gap:S.g, n:SIZES[S.i] }; });
+stage.addEventListener("pointermove",e=>{ if(!drag) return; const was=S.i+"/"+S.g, dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+  if(drag.g==="gap") S.g=clamp(Math.round(drag.gap+dx/AX),0,GMAX); else { S.g=clamp(Math.round(drag.gap-dy/PY),0,GMAX); S.i=near(drag.n+dx/PX); }
+  if(was!==S.i+"/"+S.g) update(); });
+for(const t of ["pointerup","pointercancel","lostpointercapture"]) stage.addEventListener(t,()=>{ drag=null; });
+stage.addEventListener("touchstart",e=>{ if(e.target.closest(".grip")) e.preventDefault(); },{passive:false});
+$("people").max=SIZES.length-1;
+$("people").addEventListener("input",e=>{ S.i=+e.target.value; update(); });
+$("gap").addEventListener("input",e=>{ S.g=+e.target.value; update(); });
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1){ draw(); hold(); } }).observe(stage);
+update(); hold();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

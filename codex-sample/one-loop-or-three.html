@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Loop or Three</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --lit:var(--accent); --dim:var(--purple); --mesh:var(--purple-dark); --loop:var(--emerald-lightest); --case:var(--purple-dark); --knob:var(--gold-light); --bar:var(--accent); }
+  @media (prefers-color-scheme: light){ :root{ --lit:var(--surface); --dim:var(--purple-lightest); --mesh:var(--purple-700); --loop:var(--emerald); --case:var(--surface); --knob:var(--gold); --bar:var(--purple); } }
+  /* A finger may scroll the page from the drawing, except on the half of the tube that bends. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);}
+  .face{stroke:var(--mesh);stroke-width:1;stroke-linejoin:round;}
+  .edge{fill:none;stroke:var(--mesh);stroke-width:2;stroke-linejoin:round;}
+  .loop{fill:none;stroke:var(--loop);stroke-width:7;stroke-linecap:round;}
+  .was{fill:none;stroke:var(--text-muted);stroke-opacity:.6;stroke-width:1.5;stroke-dasharray:5 5;}
+  .arc{fill:none;stroke:var(--text-muted);stroke-width:1.5;}
+  .cased{fill:none;stroke:var(--case);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;}
+  .size{fill:none;stroke:var(--text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  .track{fill:var(--surface-raised);} .bar{fill:var(--text-muted);fill-opacity:.55;} .bar.on{fill:var(--bar);fill-opacity:1;}
+  .grip{cursor:grab;touch-action:none;} .grip:active{cursor:grabbing;} .grab{fill:none;stroke:transparent;pointer-events:stroke;}
+  .knob{fill:var(--knob);} .notch{stroke:var(--purple-dark);stroke-width:1.5;stroke-linecap:round;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .control input{flex:1;width:0;min-width:0;height:40px;} .control input:focus-visible{outline-offset:-4px;} .control .value{min-width:44px;text-align:right;}
+  .btn-row{flex:1;flex-wrap:nowrap;} .btn-row .btn{flex:1;min-width:44px;}
+  #reset{min-width:90px;width:100%;}
+  @media (min-width:620px){ .controls{grid-template-columns:1fr 1fr auto;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">One Loop or Three</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Bend the tube, then add loops, and watch the thickness at the joint.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Tube</legend>
+      <div class="control"><label for="bend">Bend</label><input type="range" id="bend" min="0" max="120" step="6"><output class="value" id="bv" for="bend"></output></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Mesh</legend>
+      <div class="control"><span class="label" id="ll">Loops</span><div class="btn-row" role="group" aria-labelledby="ll">
+        <button class="btn" type="button" data-n="1">1</button><button class="btn" type="button" data-n="2">2</button><button class="btn" type="button" data-n="3">3</button></div></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article 3D Character Modelling. The tube is a sketch of the idea and not a test. Each loop keeps its size and takes an equal share of the bend, and the thickness is worked out from the drawing.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// All lengths are in tube widths, so the straight tube is 1 thick. These are choices of the drawing and not facts.
+const GAP=.6, REST=[1.3,1.95,2.6], END=2.6, KNOB=2.86;               // between loops at the joint, the rings along each half, the tube's end, the handle
+const SIDES=8;                                                       // strips of faces on the half of the tube that shows
+const START={ bend:0, n:1 }, S={...START}, MAX=120, STEP=6;          // steps of 6 degrees share evenly between 1, 2 and 3 loops
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rad=d=>d*Math.PI/180;
+
+/* The tube seen from the side. Every ring is a rigid hoop 1 wide. The middle line turns by an equal share at each
+   loop, and the loop stands half way between the two directions. y points up. */
+function tube(bend,n){
+  const at=[...Array(n)].map((_,i)=>(i-(n-1)/2)*GAP), stops=[...REST.map(v=>-v).reverse(),...at,...REST];
+  let x=stops[0], y=0, a=0; const rings=[];
+  stops.forEach((p,i)=>{
+    if(i){ const d=p-stops[i-1]; x+=d*Math.cos(a); y+=d*Math.sin(a); }
+    const joint=i>=REST.length&&i<REST.length+n, turn=joint?rad(bend)/n:0, t=a+turn/2;
+    rings.push({x,y,joint,nx:-Math.sin(t),ny:Math.cos(t)}); a+=turn;
+  });
+  const side=k=>rings.map(r=>[r.x+k*r.nx/2,r.y+k*r.ny/2]), end=rings[rings.length-1];
+  return { rings, inner:side(1), outer:side(-1), a, tip:[end.x+(KNOB-END)*Math.cos(a),end.y+(KNOB-END)*Math.sin(a)] };
+}
+/* The thinnest place at the joint, measured on the drawn outline. From each corner of a loop, the shortest way to the far side. */
+function thinnest(T){
+  const J=T.rings.map((r,i)=>r.joint?i:-1).filter(i=>i>=0), mid=J[(J.length-1)>>1]; let best=null;
+  J.sort((a,b)=>Math.abs(a-mid)-Math.abs(b-mid));
+  for(const [from,to] of [[T.inner,T.outer],[T.outer,T.inner]]) for(const i of J)
+    for(let j=0;j<to.length-1;j++){ const p=from[i], a=to[j], b=to[j+1], dx=b[0]-a[0], dy=b[1]-a[1];
+      const u=clamp(((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy),0,1), q=[a[0]+u*dx,a[1]+u*dy], d=Math.hypot(q[0]-p[0],q[1]-p[1]);
+      if(!best||d<best.d-1e-6) best=from===T.inner?{d,p,q}:{d,p:q,q:p}; }
+  return best;
+}
+const share=(bend,n)=>Math.round(thinnest(tube(bend,n)).d*100);
+
+const $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost"), btns=[...document.querySelectorAll("[data-n]")];
+const calm=matchMedia("(prefers-reduced-motion: reduce)");
+let W=0, G, drag=false, shown=START.bend, raf=0;
+
+/* ---------- Drawing ---------- */
+const LIGHT=(v=>v.map(c=>c/Math.hypot(...v)))([-.45,.65,.62]);       // from the upper left, a little in front
+function draw(){
+  W=stage.clientWidth; if(W<200) return; const wide=W>=540, m=wide?20:14, big=W>=900;
+  const pw=wide?(big?290:178):W-2*m, room=wide?W-pw-3*m-(big?40:0):W-2*m;
+  const k=Math.min(room/(END+KNOB+.2),big?106:200), knob=wide?11:10, top=m+knob+KNOB*k+.12*k, base=top+.5*k+(wide?52:48);
+  const H=Math.round(wide?base:base+168), used=(END+KNOB+.2)*k, gap=Math.min(110,W-2*m-pw-used), left=wide?(W-used-gap-pw)/2:(W-used)/2, x0=left+END*k;
+  G={k,x0,y0:top};
+  const X=v=>x0+v*k, Y=v=>top-v*k, f=v=>v.toFixed(1), P=p=>`${f(X(p[0]))} ${f(Y(p[1]))}`, T=tube(shown,S.n), R=T.rings;
+  // a straight tube is as thick everywhere, so its dimension line stands clear of the loops
+  const D=shown<.5?{d:1,p:[-.95,.5],q:[-.95,-.5]}:thinnest(T);
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A tube with mesh lines, seen from the side and bent ${S.bend} degrees at the middle. The loops that fold are green. A line across the joint shows its thickness, ${share(S.bend,S.n)}% of the straight tube. Bars compare one, two and three loops at the same bend.">`;
+  // where the straight tube was, and how far it has turned
+  const last=REST[0]*.98;
+  if(shown>1) s+=`<path class="was" d="M${f(X(last))} ${f(Y(.5))}H${f(X(END))}V${f(Y(-.5))}H${f(X(last))}"/>`;
+  if(shown>=24){ const r=1.95, a0=Math.asin(.5/r)+.05, c=T.rings[R.length-2], reach=Math.atan2(c.y,c.x), a1=reach-Math.asin(.5/r)-.05;
+    const e=a=>[r*Math.cos(a),r*Math.sin(a)], ha=(a0+Math.max(a1,a0))/2;
+    if(a1-a0>.12) s+=`<path class="arc" d="M${P(e(a0))}A${f(r*k)} ${f(r*k)} 0 0 0 ${P(e(a1))}"/><path class="arc" d="M${P(e(a1-.09).map((v,i)=>v*1.04))}L${P(e(a1))}L${P(e(a1-.09).map(v=>v*.96))}"/>`;
+    if(a1-a0>.3) s+=`<text class="head" x="${f(X(r*Math.cos(ha))+10+4*Math.cos(ha))}" y="${f(Y(r*Math.sin(ha))-6*Math.sin(ha)+4)}">${S.bend}°</text>`; }
+  // the faces, each lit by the way it points
+  const pt=(r,j)=>{ const t=Math.PI*(j/SIDES-.5), o=Math.sin(t)/2; return [r.x+o*r.nx,r.y+o*r.ny,Math.cos(t)/2]; };
+  for(let i=0;i<R.length-1;i++) for(let j=0;j<SIDES;j++){
+    const a=pt(R[i],j), b=pt(R[i+1],j), c=pt(R[i+1],j+1), d=pt(R[i],j+1), u=c.map((v,q)=>v-a[q]), w=d.map((v,q)=>v-b[q]);
+    const N=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]], L=Math.hypot(...N)||1;
+    const l=Math.max(0,N.reduce((q,v,z)=>q+v*LIGHT[z],0)/L);
+    s+=`<path class="face" style="fill:color-mix(in srgb,var(--lit) ${Math.round(8+l*72)}%,var(--dim))" d="M${P(a)}L${P(b)}L${P(c)}L${P(d)}Z"/>`; }
+  s+=`<path class="edge" d="M${[...T.inner,...[...T.outer].reverse()].map(P).join("L")}Z"/>`;
+  R.forEach((r,i)=>{ if(r.joint) s+=`<path class="loop" d="M${P(T.inner[i])}L${P(T.outer[i])}"/>`; });
+  // the half that can be dragged
+  const mid=R[REST.length+S.n];
+  s+=`<g class="grip"><path class="grab" stroke-width="${f(k)}" d="M${f(X(mid.x))} ${f(Y(mid.y))}L${P([R[R.length-1].x,R[R.length-1].y])}"/><circle cx="${f(X(T.tip[0]))}" cy="${f(Y(T.tip[1]))}" r="22" fill="transparent"/><circle class="knob" cx="${f(X(T.tip[0]))}" cy="${f(Y(T.tip[1]))}" r="${knob}"/><g transform="translate(${P(T.tip)}) rotate(${f(-shown)})"><path class="notch" d="M-4 -2.5h8M-4 2.5h8"/></g></g>`;
+  // the dimension line, on the thinnest place
+  const p=[X(D.p[0]),Y(D.p[1])], q=[X(D.q[0]),Y(D.q[1])], len=Math.hypot(q[0]-p[0],q[1]-p[1]), ux=(q[0]-p[0])/len, uy=(q[1]-p[1])/len;
+  const tip=(o,z)=>`M${f(o[0]+z*ux*8-uy*5)} ${f(o[1]+z*uy*8+ux*5)}L${f(o[0])} ${f(o[1])}L${f(o[0]+z*ux*8+uy*5)} ${f(o[1]+z*uy*8-ux*5)}`;
+  const line=`M${f(p[0])} ${f(p[1])}L${f(q[0])} ${f(q[1])}${tip(p,1)}${tip(q,-1)}`;
+  s+=`<path class="cased" d="${line}"/><path class="size" d="${line}"/>`;
+  s+=`<text class="head" x="${f(q[0]+ux*30)}" y="${f(q[1]+uy*22+6)}" text-anchor="middle">${share(S.bend,S.n)}%</text>`;
+  // the same bend with one, two and three loops
+  const px=wide?left+used+gap:m, rh=wide?(big?44:40):30, ph=wide?30+3*rh+66:0, py=wide?Math.round((H-ph)/2)+14:base+14, bx=px+62, bw=pw-62-48;
+  s+=`<text class="head" x="${px}" y="${f(py)}">Thickness at the Joint</text>`;
+  for(let n=1;n<=3;n++){ const y=py+(wide?18:12)+(n-1)*rh, v=share(S.bend,n), on=n===S.n, c=on?' class="head"':"";
+    s+=`<text${c} x="${px}" y="${f(y+15)}">${n} loop${n>1?"s":""}</text><rect class="track" x="${bx}" y="${f(y)}" width="${f(bw)}" height="20" rx="5"/><rect class="bar${on?" on":""}" x="${bx}" y="${f(y)}" width="${f(bw*thinnest(tube(shown,n)).d)}" height="20" rx="5"/><text${c} x="${f(px+pw)}" y="${f(y+15)}" text-anchor="end">${v}%</text>`; }
+  const ky=py+(wide?18:12)+3*rh+(wide?12:10), key=(x,y,mark,t)=>s+=mark(x,y)+`<text x="${x+26}" y="${f(y+5)}">${t}</text>`;
+  key(px,ky,(x,y)=>`<path class="loop" d="M${x+9} ${f(y-8)}v16"/>`,"Loop at the joint");
+  key(px,ky+27,(x,y)=>`<path class="size" d="M${x+9} ${f(y-9)}v18m-4 -4l4 4l4 -4m-8 -10l4 -4l4 4"/>`,"Thinnest place");
+  stage.innerHTML=s+"</svg>";
+}
+// The tube eases to its new bend. With reduced motion it is simply there.
+function move(){
+  cancelAnimationFrame(raf); const from=shown, to=S.bend; if(calm.matches||from===to){ shown=to; draw(); return; }
+  let t0=0; const step=t=>{ t0=t0||t; const u=Math.min(1,(t-t0)/120); shown=from+(to-from)*(1-(1-u)**2); draw(); if(u<1) raf=requestAnimationFrame(step); };
+  raf=requestAnimationFrame(step);
+}
+function update(){
+  move();
+  $("bend").value=S.bend; $("bv").textContent=S.bend+"°"; $("bend").setAttribute("aria-valuetext",S.bend+" degrees");
+  btns.forEach(b=>{ const on=+b.dataset.n===S.n; b.classList.toggle("is-on",on); b.setAttribute("aria-pressed",on); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+}
+
+/* ---------- Words ---------- */
+function words(){
+  const {bend,n}=S, v=share(bend,n), each=bend/n; let h,p,q;
+  if(!bend){ h="Straight, They All Look Good"; p="With no bend, one loop looks as good as three. The joint is at full thickness."; q="The fault is made when the mesh is built. It shows only when the tube bends."; }
+  else if(n===1){ h="One Loop Has a Single Place to Fold";
+    p=`The one loop turns the full ${bend}°. The thinnest place is ${v}% of the straight tube.`;
+    q=v>=90?"The bend is still small, so the fault is easy to miss. Keep bending.":v>=80?"The corner is turning sharp and the joint is getting thinner.":"The corner comes out sharp and the joint goes flat."; }
+  else if(n===2){ h="Two Loops Share the Bend";
+    p=`Each loop turns ${each}°, half of the bend. The thinnest place is ${v}% of the straight tube.`;
+    q=`One loop would leave ${share(bend,1)}% at the same bend, and three would leave ${share(bend,3)}%.`; }
+  else { h="Three Loops Share the Bend";
+    p=`Each loop turns ${each}°, a third of the bend. The thinnest place is ${v}% of the straight tube.`;
+    q="The limb keeps its thickness. Use three loops at an elbow, knee, wrist or knuckle."; }
+  return `<h3>${h}</h3><p>${p}</p><p>${q}</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(let b=0;b<=MAX;b+=STEP) for(let n=1;n<=3;n++){ S.bend=b; S.n=n; ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+// The stage keeps the pointer, because the drawing inside it is drawn again at every step.
+const angle=e=>{ const b=stage.getBoundingClientRect(), a=Math.atan2(G.y0-(e.clientY-b.top),e.clientX-b.left-G.x0)*180/Math.PI; return a<-90?a+360:a; };
+let off=0;
+stage.addEventListener("pointerdown",e=>{ if(!e.target.closest(".grip")) return; e.preventDefault(); stage.setPointerCapture(e.pointerId); drag=true; off=S.bend-angle(e); });
+stage.addEventListener("pointermove",e=>{ if(!drag) return; const v=clamp(Math.round((angle(e)+off)/STEP)*STEP,0,MAX); if(v!==S.bend){ S.bend=v; update(); } });
+for(const t of ["pointerup","pointercancel","lostpointercapture"]) stage.addEventListener(t,()=>{ drag=false; });
+stage.addEventListener("touchstart",e=>{ if(e.target.closest(".grip")) e.preventDefault(); },{passive:false});
+$("bend").addEventListener("input",e=>{ S.bend=+e.target.value; update(); });
+btns.forEach(b=>b.addEventListener("click",()=>{ S.n=+b.dataset.n; update(); }));
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1){ draw(); hold(); } }).observe(stage);
+update(); hold();
+document.fonts.ready.then(hold);
+</script>
+</body>
+</html>

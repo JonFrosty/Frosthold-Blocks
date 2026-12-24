@@ -196,7 +196,7 @@ function words(){
     :S.set==="none"?`The average without a gift, for projects under US$${nb}500${nb}000. Now try With a Gift.`
     :d<0?"If a Regular campaign misses its goal, no backer is charged."
     :"No share for clothing was found, so try a lower one and see if the goal holds.";
-  const l=link("adverts","Read about Adverts")+link("funding","Read about Funding")+link("pricing","Read about Pricing");
+  const l=link("adverts","Read about Paid Advertising")+link("funding","Read about Funding")+link("pricing","Read about Pricing");
   return `<h3>${h}</h3><p>${p} ${q}</p><p>${t}</p>${l?`<div class="links">${l}</div>`:""}`;
 }
 // The box is always as tall as its longest text, so the block never changes height.

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Longer Ramp, Smaller Push</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+  :root{ --hi:var(--gold-light); --ok:var(--emerald-light); }
+  @media (prefers-color-scheme: light){ :root{ --hi:var(--gold-700); --ok:var(--emerald); } }
+  /* A finger may scroll the page from the drawing, except on the foot of the ramp. */
+  .stage{touch-action:pan-y;}
+  .stage svg{height:auto;}
+  svg text{font-family:var(--body);font-size:15px;fill:var(--text-muted);font-variant-numeric:tabular-nums;}
+  svg .head{font-weight:700;fill:var(--text);} svg .in{font-weight:700;fill:#F6F1E7;}
+  .van{fill:var(--surface);} .sill{fill:var(--surface-raised);} .tyre{fill:var(--page);stroke:var(--text-muted);stroke-width:2;}
+  .floor{stroke:var(--text);stroke-width:4;stroke-linecap:butt;} .ground{stroke:var(--text-muted);stroke-width:2;}
+  .ramp{stroke:var(--ok);stroke-width:6;stroke-linecap:round;}
+  .stop{fill:var(--page);stroke:var(--text-muted);stroke-width:2;cursor:pointer;}
+  .dim{stroke:var(--text);stroke-width:1.5;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+  .arc{stroke:var(--text);stroke-width:1.5;fill:none;}
+  .frame{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;} .shelf{stroke:var(--accent);stroke-width:2;}
+  .crate{fill:var(--purple);stroke:var(--accent);stroke-width:1;stroke-opacity:.6;} .wheel{fill:var(--text-muted);}
+  .force{fill:var(--text);stroke:var(--page);stroke-width:2;stroke-linejoin:round;}
+  @media (prefers-color-scheme: light){ .force{fill:var(--page);stroke:var(--purple-dark);} }
+  .grip{cursor:ew-resize;touch-action:none;} .grab{fill:transparent;} .knob{fill:var(--hi);} .notch{stroke:var(--purple-dark);stroke-width:1.5;stroke-linecap:round;}
+  .track{fill:var(--surface);} .bar{fill:var(--purple);stroke:var(--accent);stroke-width:1.5;}
+  .bar.under{fill:var(--emerald);stroke:var(--ok);}
+  .line{stroke:var(--hi);stroke-width:2;stroke-dasharray:6 4;}
+  /* controls. Three groups in one row from 620 px */
+  .controls{display:grid;grid-template-columns:1fr;}
+  .btn-row{flex-wrap:nowrap;} .btn-row .btn{flex:1;padding-left:var(--s1);padding-right:var(--s1);white-space:nowrap;}
+  #reset{width:100%;min-width:80px;}
+  @media (min-width:620px){ .controls{grid-template-columns:2fr 1fr auto;} }
+  .readout h3{font-variant-numeric:lining-nums;} .readout p + p{margin-top:var(--s1);}
+  .wrap{position:relative;}
+  #ghost{position:absolute;visibility:hidden;pointer-events:none;left:0;top:0;min-height:0;margin:0;}
+  .source{text-wrap:balance;}
+</style>
+</head>
+<body>
+<section class="block" aria-labelledby="t">
+  <div class="block-head">
+    <h2 class="block-title" id="t">Longer Ramp, Smaller Push</h2>
+  </div>
+  <div class="stage-frame"><div class="stage" id="stage"></div></div>
+  <p class="block-guide">Make the ramp longer, add a second person, and watch each push bar shrink.</p>
+  <div class="controls control-groups">
+    <fieldset class="control-group"><legend class="control-group-title">The Ramp</legend>
+      <div class="btn-row" id="ramps"></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The People</legend>
+      <div class="btn-row" id="people"></div>
+    </fieldset>
+    <fieldset class="control-group"><legend class="control-group-title">The Diagram</legend>
+      <button class="btn" id="reset" type="button">Reset</button>
+    </fieldset>
+  </div>
+  <div class="wrap">
+    <div class="readout" id="readout" aria-live="polite"></div>
+    <div class="readout" id="ghost" aria-hidden="true"></div>
+  </div>
+  <p class="source">From the article Stage Set-Up &amp; Transport. The cage weighs 160&nbsp;kg and the van floor is 562&nbsp;mm high. The ramp is drawn to scale, and the height of the cage is an example.</p>
+</section>
+<script>
+// frame=1 on the embed address turns on the gold line round the drawing.
+if (/(^|[#;&])frame=1($|[;&])/.test(location.hash)) document.documentElement.classList.add("keyline");
+
+// The four rows of the article's table. There are no steps in between, because the article gives none.
+const ROWS=[ {l:1.2,deg:28,kg:78}, {l:2.4,deg:14,kg:41}, {l:3.0,deg:11,kg:33}, {l:4.0,deg:8,kg:26} ];
+const FLOOR=.562, WOMAN=15, MAN=20;                                 // metres, and kg of push
+const LONG=.85, TALL=1.45, WHEEL=.11;                               // the cage. Three rows take 2 550 mm, so one is 850 mm. Its height is an example
+const TOP=1.9, MAXKG=80;                                           // metres shown above the ground, and the end of the push scale
+const START={ r:0, n:1 }, S={...START};
+const reach=l=>Math.sqrt(l*l-FLOOR*FLOOR), LAST=reach(4);           // how far the foot stands from the van
+const nb="\u00A0", $=id=>document.getElementById(id), stage=$("stage"), readout=$("readout"), ghost=$("ghost");
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), f=v=>v.toFixed(1), len=r=>r.l.toFixed(1)+nb+"m";
+// Half of an odd number of kg is said as a range, as the article does for 33 kg.
+const half=kg=>kg%2?`${(kg-1)/2} to ${(kg+1)/2}${nb}kg`:`${kg/2}${nb}kg`;
+let W=0, G, el={}, now=null, raf=0;
+
+/* ---------- Layout ---------- */
+function build(){
+  W=stage.clientWidth; const wide=W>=500, side=W>=800, m=wide?16:10;
+  const sw=side?Math.round(W*(W<1000?.66:.6)):W, van0=wide?96:62, right=wide?92:16;
+  const k=Math.min((sw-van0-right)/LAST, side?150:98);
+  const van=wide?sw-right-LAST*k:van0, g=Math.round(TOP*k+(wide?34:90)), sh=g+36;
+  // the push panel, under the scene or beside it
+  const px=side?sw+10:m, pw=W-px-m, rowH=side?34:28, low=wide&&!side, head=low?62:88, up=low?-31:0, inner=head+2*rowH+10, py=side?Math.round((sh-inner)/2):sh+10, bx=px+(wide?82:72), H=side?sh:py+inner+16;
+  const u=(px+pw-bx)/MAXKG, y1=py+head, y2=y1+rowH+10;
+  G={wide,full:MAXKG*u>=370,k,van,g,bx,u,y1,y2,rowH};
+  const fl=g-FLOOR*k, wr=.33*k;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="A side view of a ramp from a van floor to the ground, with a cage on it. Next to it, bars show the push for each person against lines at 15 and 20 kg.">
+  <defs><clipPath id="cv"><rect x="0" y="0" width="${f(van)}" height="${g}"/></clipPath></defs>
+  <g clip-path="url(#cv)"><rect class="van" x="0" y="0" width="${f(van)}" height="${f(fl)}"/>
+    <rect class="sill" x="0" y="${f(fl)}" width="${f(van)}" height="${f(.24*k)}"/></g>
+  <path class="ground" d="M0 ${g}H${sw}"/>
+  <path class="floor" d="M0 ${f(fl)}H${f(van)}"/>
+  <text class="head" x="${m}" y="28">Van</text>`;
+  // the height of the floor
+  const dx=wide?van-20:van-14;
+  s+=`<path class="dim" d="M${f(dx)} ${f(fl+4)}V${g-3}M${f(dx-4)} ${f(fl+9)}l4 -5l4 5M${f(dx-4)} ${g-8}l4 5l4 -5"/>`;
+  s+=wide?`<text class="head" x="${f(dx-10)}" y="${f(g-9)}" text-anchor="end">562${nb}mm</text>`:`<text class="head" x="2" y="${f(fl-9)}">562${nb}mm</text>`;
+  ROWS.forEach((r,i)=>{ const x=van+reach(r.l)*k; s+=`<circle class="stop" data-i="${i}" cx="${f(x)}" cy="${g}" r="5"/><text id="s${i}" x="${f(x)}" y="${g+26}" text-anchor="middle">${wide?len(r):r.l.toFixed(1)}</text>`; });
+  s+=`<path class="arc" id="arc"/><path class="ramp" id="ramp"/>`;
+  // the cage stands on 0 0 and faces along the ramp
+  const a=LONG*k, t=TALL*k, w=WHEEL*k, b=-w, c=n=>f(n); let q="";
+  const gap=t/3; for(let i=0;i<3;i++){ const y=b-gap*i, bh=gap*.68, bw=(a-10)/2;
+    q+=`<rect class="crate" x="${c(-a/2+4)}" y="${c(y-bh-1)}" width="${c(bw)}" height="${c(bh)}" rx="2"/><rect class="crate" x="${c(1)}" y="${c(y-bh-1)}" width="${c(bw)}" height="${c(bh)}" rx="2"/><path class="shelf" d="M${c(-a/2)} ${c(y)}H${c(a/2)}"/>`; }
+  s+=`<g id="cage">${q}<rect class="frame" x="${c(-a/2)}" y="${c(b-t)}" width="${c(a)}" height="${c(t)}" rx="3"/>
+    <circle class="wheel" cx="${c(-a/2+w)}" cy="${c(-w/2)}" r="${c(w/2)}"/><circle class="wheel" cx="${c(a/2-w)}" cy="${c(-w/2)}" r="${c(w/2)}"/><path class="force" id="force"/></g>
+  <text class="head" id="weight" text-anchor="middle">160${nb}kg${wide?" Cage":""}</text>
+  <text class="head" id="deg"></text><text class="head" id="whole" x="${sw-(side?14:m)}" y="${wide?28:51}" text-anchor="end"></text><path class="force" id="key"/>
+  <g class="grip" id="grip"><rect class="grab" x="-22" y="-22" width="44" height="44"/><circle class="knob" r="10"/><path class="notch" d="M-2.5 -4v8M2.5 -4v8"/></g>`;
+  // the push
+  const lineX=v=>bx+v*u, bot=y2+rowH+6;
+  s+=`<text class="head" x="${px}" y="${py+14}">Push for Each Person</text>
+  <rect class="track" x="${bx}" y="${y1}" width="${f(MAXKG*u)}" height="${rowH}" rx="6"/><rect class="track" x="${bx}" y="${y2}" width="${f(MAXKG*u)}" height="${rowH}" rx="6"/>
+  <text class="head" x="${px}" y="${y1+rowH/2+5}">Person 1</text><text id="p2" x="${px}" y="${y2+rowH/2+5}">Person 2</text>
+  <rect class="bar" id="b2" height="${rowH-1.5}" rx="6"/><rect class="bar" id="b1" height="${rowH-1.5}" rx="6"/>
+  <path class="line" d="M${f(lineX(WOMAN))} ${py+30+up}V${bot}"/><path class="line" d="M${f(lineX(MAN))} ${py+56+up}V${bot}"/>
+  <text x="${f(lineX(WOMAN)+8)}" y="${py+45+up}">15${nb}kg for a woman</text><text x="${f(lineX(MAN)+8)}" y="${py+71+up}">20${nb}kg for a man</text>
+  <text id="v1" class="head" y="${y1+rowH/2+5}"></text><text id="v2" class="head" y="${y2+rowH/2+5}"></text></svg>`;
+  stage.innerHTML=s; el={}; stage.querySelectorAll("[id]").forEach(e=>el[e.id]=e);
+  cancelAnimationFrame(raf); now=goal(); wire(); update(false); hold();
+}
+
+/* ---------- Drawing ---------- */
+const goal=()=>({ x:reach(ROWS[S.r].l), kg:ROWS[S.r].kg, split:S.n-1 });
+function paint(){
+  const {wide,k,van,g,bx,u,y1,y2,rowH}=G, a=Math.atan2(FLOOR,now.x), foot=van+now.x*k;
+  el.ramp.setAttribute("d",`M${f(van+2)} ${f(g-FLOOR*k+1)}L${f(foot)} ${g-3}`);
+  const R=Math.min(.7*k,now.x*k*.5); el.arc.setAttribute("d",`M${f(foot-R)} ${g}A${f(R)} ${f(R)} 0 0 1 ${f(foot-R*Math.cos(a))} ${f(g-R*Math.sin(a))}`);
+  const cx=van+now.x*k/2-3*Math.sin(-a), cy=g-FLOOR*k/2-3-1.5*Math.cos(a);
+  el.cage.setAttribute("transform",`translate(${f(cx)} ${f(cy)}) rotate(${f(a*180/Math.PI)})`);
+  // the arrow points up the slope and is as long as the whole push
+  const L=now.kg*.0095*k, h=Math.max(5,.075*k), t=h*.36, y=-(WHEEL+TALL*.5)*k, x0=L/2, tip=-L/2, n=Math.min(L*.55,h*1.6);
+  el.force.setAttribute("d",`M${f(x0)} ${f(y-t)}H${f(tip+n)}V${f(y-h)}L${f(tip)} ${f(y)}L${f(tip+n)} ${f(y+h)}V${f(y+t)}H${f(x0)}Z`);
+  const up=(WHEEL+TALL)*k; el.weight.setAttribute("x",f(cx+up*Math.sin(a))); el.weight.setAttribute("y",f(cy-up*Math.cos(a)-LONG*k/2*Math.sin(a)*(wide?.62:.8)-10));
+  if(wide){ el.deg.setAttribute("x",f(foot+16)); el.deg.setAttribute("y",g-12); } else { el.deg.setAttribute("x",W-10); el.deg.setAttribute("y",28); el.deg.setAttribute("text-anchor","end"); }
+  el.grip.setAttribute("transform",`translate(${f(foot)} ${g})`);
+  // the second half of the bar slides down under the first
+  const part=now.kg/2, one=part*(2-now.split), z=now.split;
+  const put=(e,x,y,w)=>{ e.setAttribute("x",f(x+.75)); e.setAttribute("y",f(y+.75)); e.setAttribute("width",f(Math.max(0,w-1.5))); };
+  put(el.b1,bx,y1,one*u); put(el.b2,bx+part*u*(1-z),y1+(y2-y1)*z,part*u); el.b2.style.display=z>0?"":"none";
+}
+function update(move=true){
+  const r=ROWS[S.r], two=S.n===2, each=two?r.kg/2:r.kg, {wide,full,bx,u}=G;
+  const where=each<WOMAN?"under both lines":each>MAN?"over both lines":"between the lines", num=two?half(r.kg):r.kg+nb+"kg";
+  ROWS.forEach((_,i)=>el["s"+i].setAttribute("class",i===S.r?"head":""));
+  el.deg.textContent=(wide?"":"Slope ")+r.deg+"°"+(wide?" slope":"");
+  el.whole.textContent=`Whole Push ${r.kg}${nb}kg`;
+  const kx=+el.whole.getAttribute("x")-el.whole.getComputedTextLength()-10, ky=+el.whole.getAttribute("y")-5; el.key.setAttribute("d",`M${f(kx)} ${ky-2.5}H${f(kx-14)}V${ky-7}L${f(kx-25)} ${ky}L${f(kx-14)} ${ky+7}V${ky+2.5}H${f(kx)}Z`);
+  [el.v1,el.v2].forEach((v,i)=>{ const inside=each>MAXKG*.6; v.textContent=i&&!two?"":num+(full?", "+where:"");
+    v.setAttribute("class",inside?"in":"head"); v.setAttribute("x",f(inside?bx+each*u-12:bx+Math.max(each,MAN)*u+10)); v.setAttribute("text-anchor",inside?"end":"start"); });
+  el.p2.setAttribute("class",two?"head":"");
+  [el.b1,el.b2].forEach(b=>b.classList.toggle("under",each<WOMAN));
+  document.querySelectorAll("#ramps .btn").forEach((b,i)=>{ b.classList.toggle("is-on",i===S.r); b.setAttribute("aria-pressed",i===S.r); });
+  document.querySelectorAll("#people .btn").forEach((b,i)=>{ b.classList.toggle("is-on",i+1===S.n); b.setAttribute("aria-pressed",i+1===S.n); });
+  const w=words(); if(readout.dataset.w!==w){ readout.dataset.w=w; readout.innerHTML=w; }
+  cancelAnimationFrame(raf); const to=goal(), from={...now};
+  if(!move||matchMedia("(prefers-reduced-motion: reduce)").matches){ now=to; paint(); return; }
+  let t0=0; const step=t=>{ t0=t0||t; const q=Math.min(1,(t-t0)/300), e=q*q*(3-2*q); for(const i in to) now[i]=from[i]+(to[i]-from[i])*e; paint(); if(q<1) raf=requestAnimationFrame(step); };
+  raf=requestAnimationFrame(step);
+}
+
+/* ---------- Words ---------- */
+function words(){
+  const r=ROWS[S.r], kg=r.kg+nb+"kg"; let h,p;
+  if(S.n===1){
+    h=S.r===3?"Still Too Much for One Person":"Too Much for One Person";
+    p=`${S.r===3?"Even on":"On"} a ${len(r)} ramp the cage needs a push of about ${kg}, which is over both lines. Never ramp a cage alone. Put two people on it, with nobody below.`;
+  } else {
+    h=["Too Steep, Even for Two","Just Over Both Lines","Possible for Two, but Not Easy","Under Both Lines, but Hard to Handle"][S.r];
+    p=`The push of about ${kg}, shared evenly, is ${half(r.kg)} each. `+[
+      "That is far over both lines. The study behind the article calls the 1.2"+nb+"m ramp unsafe for a cage.",
+      "Twice the length has roughly halved the push, and each share is still a little over the higher line.",
+      "That is under the 20"+nb+"kg line and over the 15"+nb+"kg line. The study recommends a ramp of this length.",
+      "The push is the smallest here, but the ramp itself is too long and heavy to handle every week."][S.r];
+  }
+  return `<h3>${h}</h3><p>${p}</p><p>Each line is the point where more care is needed. Check the weight limit of the ramp as well, with the people on it included.</p>`;
+}
+// The box is always as tall as its longest text, so the block never changes height.
+function hold(){ const keep={...S}; let m=0; ghost.style.width=readout.offsetWidth+"px";
+  for(S.r=0;S.r<4;S.r++) for(S.n=1;S.n<3;S.n++){ ghost.innerHTML=words(); m=Math.max(m,ghost.offsetHeight); }
+  Object.assign(S,keep); ghost.innerHTML=""; readout.style.minHeight=m+"px"; }
+
+/* ---------- Hands ---------- */
+const set=(k,v)=>{ if(S[k]!==v){ S[k]=v; update(); } };
+function wire(){
+  const n=el.grip;
+  const near=e=>{ const x=(e.clientX-stage.getBoundingClientRect().left-G.van)/G.k; let b=0; ROWS.forEach((r,i)=>{ if(Math.abs(reach(r.l)-x)<Math.abs(reach(ROWS[b].l)-x)) b=i; }); return b; };
+  n.addEventListener("pointerdown",e=>{ e.preventDefault(); n.setPointerCapture(e.pointerId); });
+  n.addEventListener("pointermove",e=>{ if(n.hasPointerCapture(e.pointerId)) set("r",near(e)); });
+  n.addEventListener("touchstart",e=>e.preventDefault(),{passive:false});
+  stage.querySelectorAll(".stop").forEach(c=>c.addEventListener("click",()=>set("r",+c.dataset.i)));
+}
+const button=(box,text,label,act)=>{ const b=document.createElement("button"); b.type="button"; b.className="btn"; b.textContent=text; b.setAttribute("aria-label",label); b.addEventListener("click",act); $(box).append(b); };
+ROWS.forEach((r,i)=>button("ramps",len(r),`Ramp ${len(r)} long`,()=>set("r",i)));
+["One","Two"].forEach((t,i)=>button("people",t,i?"Two people":"One person",()=>set("n",i+1)));
+$("reset").addEventListener("click",()=>{ Object.assign(S,START); update(); });
+
+new ResizeObserver(()=>{ if(Math.abs(stage.clientWidth-W)>=1) build(); }).observe(stage);
+build();
+document.fonts.ready.then(()=>{ hold(); update(false); });
+</script>
+</body>
+</html>

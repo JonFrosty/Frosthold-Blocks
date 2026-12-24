@@ -68,7 +68,7 @@
     <div class="readout" id="readout" aria-live="polite"></div>
     <div class="readout" id="ghost" aria-hidden="true"></div>
   </div>
-  <p class="source">From the Blender Characters & Art article. The build, hair and hat are examples.</p>
+  <p class="source">From the Anatomy & Proportion article. The build, hair and hat are examples.</p>
 </section>
 <script>
 // Addresses of the Codex articles. A link whose value is "#" is not drawn.
@@ -193,7 +193,7 @@ function words(){
   else { h="A Heroic Figure"; p="The head is at its smallest here, and the body takes up the rest of the height."; }
   if(S.top==="bare") q=n===CAST?"Both dummies are equally tall, and their heads are the same size.":"Both dummies are equally tall. Only the head’s share of the height is different.";
   else { const w=S.top; q=`The ${w} does not count. It lifts the outline to ${one(n+EXTRA[w])} heads, and the figure is still ${one(n)}.`; }
-  const l=link("anatomy","Read Anatomy & Form")+link("cartoon","Read 2D Animation")+link("gemini","Read Image Prompts");
+  const l=link("anatomy","Anatomy & Proportion")+link("cartoon","2D Cartoon Animation")+link("gemini","AI Image Generation");
   return `<h3>${h}</h3><p>${p}</p><p>${q}</p>${l?`<div class="links">${l}</div>`:""}`;
 }
 // The box is always as tall as its longest text, so the block never changes height.
