@@ -41,7 +41,20 @@
   .head h2{font-family:Alegreya,Georgia,serif;font-weight:700;font-size:20px;line-height:26px;margin:0;color:var(--accent);}
   .head .sample{font-size:13px;color:var(--muted);}
   .wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:10px;}
-  @media (min-width:900px){ .wrap{grid-template-columns:minmax(0,820px) minmax(250px,1fr);gap:20px;align-items:start;} }
+  @media (min-width:1080px){
+    /* side by side. The list takes exactly the height of the map, and its rows share that height evenly. */
+    .wrap{grid-template-columns:minmax(0,820px) minmax(250px,1fr);gap:20px;align-items:stretch;}
+    .list{position:relative;}
+    .list .inner{position:absolute;inset:0;display:flex;flex-direction:column;}
+    .list h3{flex:none;margin:0 0 2px;}
+    .list h3:not(:first-child){margin-top:8px;}
+    .list ol{display:flex;flex-direction:column;gap:0;min-height:0;}
+    .list li{flex:1 1 0;min-height:0;display:flex;}
+    .list .row{flex:1;min-height:0;padding:0 8px;}
+    .list .row .n{font-size:16px;line-height:18px;}
+    .list .row .m{font-size:13px;line-height:16px;}
+    .list .row .chip{width:24px;height:24px;font-size:14px;}
+  }
   .map{position:relative;border-radius:10px;overflow:hidden;line-height:0;background:#1B181D;}
   .map img{display:block;width:100%;height:auto;aspect-ratio:3240/3200;}
   .map svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;}
@@ -81,7 +94,7 @@
       </picture>
       <svg id="pins" viewBox="0 0 3240 3200" role="group" aria-label="The eighteen places of Frosthold, as pins on the town map"></svg>
     </div>
-    <nav class="list" id="list" aria-label="The places of Frosthold"></nav>
+    <nav class="list" aria-label="The places of Frosthold"><div class="inner" id="list"></div></nav>
   </div>
 </section>
 <script>
@@ -121,7 +134,7 @@ const el=(t,a,p)=>{const e=document.createElementNS(SVG,t);for(const k in a)e.se
 
 // the list beside the map
 const list=document.getElementById('list'); const rows=[];
-GROUPS.forEach(([title,a,b,fill])=>{const h=document.createElement('h3');h.textContent=title;list.appendChild(h);const ol=document.createElement('ol');list.appendChild(ol);
+GROUPS.forEach(([title,a,b,fill])=>{const h=document.createElement('h3');h.textContent=title;list.appendChild(h);const ol=document.createElement('ol');ol.style.flex=(b-a)+' 1 0';list.appendChild(ol);
   for(let i=a;i<b;i++){const li=document.createElement('li');const r=document.createElement(IDS[i]?'a':'div');r.className='row';
     if(IDS[i]){r.href=NS(IDS[i]);r.target='_blank';r.rel='noopener';r.setAttribute('aria-label',PLACES[i][0]+', '+PLACES[i][1]+'. Opens in a new tab');}
     const c=document.createElement('span');c.className='chip';c.style.background=fill;c.textContent=i+1;
