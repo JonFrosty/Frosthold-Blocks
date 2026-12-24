@@ -192,7 +192,7 @@ const FRESH10=(()=>{ let t=0; for(let i=1;i<=10;i++) t+=SIZE.rules+SIZE.note+SIZ
 const facts=()=>({ T:sum(S.units), kind:S.act.kind, read:S.act.read, last:S.act.last, folded:S.act.folded, summary:S.units.some(x=>x.kind==="summary"), note:S.units.some(x=>x.kind==="note") });
 const link=(k,t)=>LINKS[k]!=="#"?`<a class="next" href="${LINKS[k]}" target="_blank" rel="noopener">${t}</a>`:"";
 function words(f){
-  let h,p,q,l=link("platformDocs","Compare Window Sizes")+link("llmWiki","Keep Knowledge in Pages");
+  let h,p,q,l=link("platformDocs","Meet the Claude Models")+link("llmWiki","Keep Knowledge in Pages");
   const full=`The window is ${pct(f.T)} full`;
   if(f.kind==="note"){ h="A Fresh Chat with a Short Note";
     p=`${full}. The note holds the goal, the decisions, your corrections and the next step in under 400 words.`;
