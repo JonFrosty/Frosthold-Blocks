@@ -7,7 +7,7 @@ Juan approved publishing all four designs on 17 December 2026. Figures and state
 - at-a-glance.html
 - road-to-the-campaign.html
 - scorecard.html
-- realm.html
+- realm.html, the eight guilds as a street of their buildings, drawn from the chosen designs of 22 December 2026, since 26 December 2026. It takes the statuses after the # sign as before. Snow, smoke and lanterns loop, with a Pause button, and stop for reduced motion. It needs about 760 px of height at full width.
 - map-of-the-realm.html, the drawn map of the Realm. It holds no page ids. Notion passes them after the # sign, in the order given at the top of the file.
 - map-of-the-realm-town.html, the same map drawn as the town of Frosthold, on test since 24 December 2026. It holds no page ids and takes them after the # sign in the same order. Its two pictures are in map/.
 
