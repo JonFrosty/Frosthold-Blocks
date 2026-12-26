@@ -5,7 +5,7 @@ Small HTML blocks shown inside the Frosthold workspace. This repository is publi
 Juan approved publishing all four designs on 17 December 2026. Figures and states shown are samples, not live data.
 
 - at-a-glance.html
-- road-to-the-campaign.html
+- road-to-the-campaign.html, the nine steps on a straight road along a street of Frosthold's buildings, from the Pass Gate to the keep, drawn from the chosen designs of 22 December 2026, since 26 December 2026. It takes the date and the nine states after the # sign as before. Snow, smoke and lanterns loop, with a Pause button, and stop for reduced motion. Its height is unchanged.
 - scorecard.html
 - realm.html, the eight guilds as a street of their buildings, drawn from the chosen designs of 22 December 2026, since 26 December 2026. It takes the statuses after the # sign as before. Snow, smoke and lanterns loop, with a Pause button, and stop for reduced motion. It needs about 760 px of height at full width.
 - map-of-the-realm.html, the drawn map of the Realm. It holds no page ids. Notion passes them after the # sign, in the order given at the top of the file.
