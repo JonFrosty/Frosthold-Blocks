@@ -1,6 +1,6 @@
 # Frosthold Icon Library
 
-Flat page icons for the Frosthold Notion workspace. Every icon is one Phosphor glyph in one flat colour on a transparent ground, so all of them share the same size, weight, colour and padding. There are 188 glyphs, each in purple, green and gold, plus place-named copies of the 17 place icons. Each glyph also has a solid green tile for marking a database.
+Flat page icons for the Frosthold Notion workspace. Every icon is one Phosphor glyph in one flat colour on a transparent ground, so all of them share the same size, weight, colour and padding. There are 188 glyphs, each in purple, green and gold, plus place-named copies of the 17 place icons. Each glyph also has a solid purple tile for marking a database, and an older solid green tile.
 
 The older files in the folder `icons/` stay as they are, because live pages still point at them. New work uses this folder.
 
@@ -22,12 +22,21 @@ Green and gold were picked to sit at the same step as the purple. Each is a name
 
 ## Database Tiles
 
-A database is marked by its own glyph cut out of a solid green tile, so it stands apart from the plain green glyphs used for lists and pages. Juan chose this on 22 December 2026.
+A database is marked by its own glyph cut out of a solid purple tile, so it stands apart from the plain glyphs used for lists and pages. Juan chose the tile on 22 December 2026, in green, and changed it to purple on 27 December 2026.
 
-- The folder `green-tile` holds one tile for every glyph, as a 280 by 280 pixel PNG and an SVG.
-- The tile is a rounded square in green #18A06E that fills the frame less 4 units on each side, with a corner radius of 48 on the 256 grid.
+- The folder `purple-tile` holds one tile for every glyph, as a 280 by 280 pixel PNG and an SVG.
+- The tile is a rounded square in purple #9A63C0 that fills the frame less 4 units on each side, with a corner radius of 48 on the 256 grid.
 - The glyph is cut out at 74 percent of its normal size and centred, so the page ground shows through it.
-- A tile is at `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/green-tile/<glyph>.png`.
+- A tile is at `https://jonfrosty.github.io/Frosthold-Blocks/icon-library/purple-tile/<glyph>.png`.
+- The folder `green-tile` holds the same tiles in green #18A06E. They stay, because pages may still point at them. New work uses the purple tiles.
+
+## Who Takes Which Icon
+
+Since 27 December 2026, inside a place in Frosthold:
+
+- A list, which is a view of a database, takes a plain green glyph.
+- A page takes a plain purple glyph.
+- A database takes its glyph on a purple tile.
 
 ## Weight & Size
 
