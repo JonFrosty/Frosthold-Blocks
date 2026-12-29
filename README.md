@@ -23,7 +23,7 @@ The `brand` folder holds pictures drawn from the supporting brand assets approve
 | File | Shown Size | Use |
 | --- | --- | --- |
 | `banner-great-hall.png` | 1 258 × 164 px | Title banner on the quiet ground |
-| `divider-feature-dark.png` | 1 258 × 79 px | Feature divider, once a page |
+| `divider-feature-dark.png` | 1 258 × 79 px | Feature divider, the Small shield in one tone between two gold lines, since 29 December 2026. Once a page |
 | `divider-standard-dark.png` | 1 258 × 34 px | Standard divider between groups |
 | `seal-brand-dark.png` | 1 258 × 128 px | Wax seal, 96 px, once a page |
 | `quill-dark.png` | 96 × 96 px | The quill alone, for the Chronicler |
