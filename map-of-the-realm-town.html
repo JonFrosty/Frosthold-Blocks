@@ -162,10 +162,12 @@ function draw(){
   tip=el('g',{id:'tip','pointer-events':'none',visibility:'hidden'},svg);
   tip._u=u;tip._r=r; if(cur>=0)show(cur);
 }
-function show(i){
+// front brings the pin above its neighbours. Only the list asks for it, because moving a pin while
+// the pointer is on it fires the hover again and swallows the click.
+function show(i,front){
   cur=i; pins.forEach((p,k)=>p.classList.toggle('on',k===i)); rows.forEach((p,k)=>p.classList.toggle('on',k===i));
   if(i<0||!tip){if(tip)tip.setAttribute('visibility','hidden');return;}
-  const u=tip._u,r=tip._r,[n,m,,,pin]=PLACES[i]; svg.appendChild(pins[i]); svg.appendChild(tip); tip.textContent='';
+  const u=tip._u,r=tip._r,[n,m,,,pin]=PLACES[i]; if(front)svg.appendChild(pins[i]); if(svg.lastChild!==tip)svg.appendChild(tip); tip.textContent='';
   const box=el('rect',{rx:6*u,'stroke-width':1.2*u},tip);
   const a=el('text',{class:'n','font-size':16*u},tip);a.textContent=n; const b=el('text',{class:'m','font-size':14*u},tip);b.textContent=m;
   const w=Math.max(a.getComputedTextLength(),b.getComputedTextLength())+20*u,h=50*u;
@@ -174,7 +176,7 @@ function show(i){
   a.setAttribute('x',x+10*u);a.setAttribute('y',y+20*u);b.setAttribute('x',x+10*u);b.setAttribute('y',y+40*u);
   tip.setAttribute('visibility','visible');
 }
-rows.forEach((r,i)=>{['mouseenter','focus'].forEach(e=>r.addEventListener(e,()=>show(i)));['mouseleave','blur'].forEach(e=>r.addEventListener(e,()=>show(-1)));});
+rows.forEach((r,i)=>{['mouseenter','focus'].forEach(e=>r.addEventListener(e,()=>show(i,true)));['mouseleave','blur'].forEach(e=>r.addEventListener(e,()=>show(-1)));});
 let lastW=0; function redraw(){const w=svg.getBoundingClientRect().width; if(Math.abs(w-lastW)>1){lastW=w;draw();}}
 draw(); lastW=svg.getBoundingClientRect().width; addEventListener('resize',redraw);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(draw);
